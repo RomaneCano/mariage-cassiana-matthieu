@@ -528,9 +528,8 @@ function orgSummary(key, rows, deco) {
   } else if (key === "budget") {
     const s = f => rows.reduce((a, r) => a + (Number(r[f]) || 0), 0), dT = deco ? deco.total : 0, dP = deco ? deco.paid : 0;
     const est = s("estimated") + dT, paid = s("paid") + dP, total = est, fam = s("family");   // le budget global inclut l'onglet « Décoration et papeterie »
-    const big = el("div", { class: "sum-chip c-link" }, el("b", { text: eur(est) }), el("span", { text: "prévu au total" }), dT > 0 ? el("small", { class: "sum-sub", text: "dont " + eur(dT) + " de décoration et papeterie (onglet séparé)" }) : "");
-    box.append(big);
-    chip("pris en charge par la famille", eur(fam), "c-hand"); chip("à notre charge", eur(Math.max(0, est - fam)), "c-post"); chip("payé", eur(paid), total > 0 && total - paid <= 0 ? "good" : "c-ok"); chip("reste à payer", eur(Math.max(0, total - paid)), total - paid > 0 ? "warn" : "good");
+    chip("prévu", eur(est), "c-link"); chip("payé", eur(paid), total > 0 && total - paid <= 0 ? "good" : "c-ok"); chip("reste à payer", eur(Math.max(0, total - paid)), total - paid > 0 ? "warn" : "good");
+    if (fam > 0) chip("pris en charge par la famille", eur(fam), "c-hand");
   } else if (key === "vendors") {
     const c = st => rows.filter(r => st.includes(r.status)).length;
     chip("à contacter", String(c(["À contacter"]))); chip("en attente", String(c(["En attente de devis", "En attente de réponse", "Réponse finale à donner", "Réponse négative à donner"]))); chip("retenus", String(c(RETAINED))); chip("refusés", String(c(["Refusé (NON)"])));
@@ -1130,7 +1129,7 @@ function afterView(r) {
   const cs = Number(r.cost) || 0, pd = Number(r.paid) || 0;
   if (cs > 0) box.append(el("section", { class: "af-sec" }, el("h5", { text: "Frais" }), el("p", { class: "af-fee " + (pd >= cs - 0.005 ? "ok" : pd > 0 ? "part" : "no"), text: eur2(cs) + " prévus · payé " + eur2(pd) + (cs - pd > 0.005 ? " · reste " + eur2(cs - pd) : " · réglé") })));
   if (String(r.notes || "").trim()) box.append(el("section", { class: "af-sec" }, el("h5", { text: "Notes" }), el("p", { class: "af-notes", text: r.notes })));
-  if (!box.querySelector(".af-sec")) box.append(el("p", { class: "hint", text: "Aucun détail pour l'instant. Cliquez sur ✎ Modifier pour ajouter les étapes, pièces, contact ou frais." }));
+  if (!box.querySelector(".af-sec")) box.append(el("p", { class: "hint", text: "Aucun détail." }));
   box.append(afterFiles(r));
   return box;
 }
@@ -1156,7 +1155,7 @@ function afterFiles(r) {
     list.replaceChildren(...(Array.isArray(r.files) ? r.files : []).map((f, i) => el("li", {},
       el("button", { type: "button", class: "lnk-btn", text: "📎 " + f.name, title: "Ouvrir", onclick: async () => { try { const { data, error } = await remote.storage.from("prive").createSignedUrl(f.path, 300); if (error) throw error; window.open(data.signedUrl, "_blank", "noopener"); } catch (e) { showToast("Ouverture impossible : " + explainErr(e)); } } }),
       el("span", { class: "sm", text: f.size ? Math.max(1, Math.round(f.size / 1024)) + " Ko" : "" }),
-      el("button", { type: "button", class: "btn small danger", text: "Retirer", "aria-label": "Retirer " + f.name, onclick: async () => { try { await save(r.files.filter((_, j) => j !== i)); } catch (e) { showToast(orgErr(e)); } } }))));
+      el("button", { type: "button", class: "ibtn sm", text: "🗑️", title: "Retirer", "aria-label": "Retirer " + f.name, onclick: async () => { try { await save(r.files.filter((_, j) => j !== i)); } catch (e) { showToast(orgErr(e)); } } }))));
   };
   const input = el("input", { type: "file", multiple: true, hidden: true, accept: ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt,.odt" });
   input.addEventListener("change", async () => {
@@ -1202,7 +1201,6 @@ function afterProposal(rows, bar) {
   const have = new Set(rows.map(r => norm(r.title))), items = AFTER_TPL.filter(([, t]) => !have.has(norm(t)));
   const box = el("section", { class: "card tl-prop after-prop" }, el("h3", { text: "Liste type proposée" }));
   if (!items.length) { box.append(el("p", { class: "hint", text: "Votre liste contient déjà tout ce qui est proposé." }), el("button", { type: "button", class: "btn small", text: "Fermer", onclick: () => box.remove() })); bar.after(box); return; }
-  box.append(el("p", { class: "hint", text: "Pistes générales à adapter à votre situation (les démarches changent selon chacun : vérifiez sur service-public.fr). Décochez ce que vous ne voulez pas." }));
   const list = el("div", { class: "tl-prop-list" }), checks = [];
   items.forEach(([c, t]) => { const cb = el("input", { type: "checkbox" }); cb.checked = true; checks.push(cb); list.append(el("label", { class: "tl-prop-row" }, cb, el("span", { class: "tl-prop-t", text: c }), el("span", { class: "tl-prop-n" }, el("b", { text: t })))); });
   const go = el("button", { type: "button", class: "btn small solid", onclick: async () => { go.disabled = true; try { for (let i = 0; i < items.length; i++) if (checks[i].checked) { const [c, t, kw] = items[i]; await orgStore.insert("org_after", { cat: c, title: t, who: "Les deux", done: false, ...afterDetail(c, t), ...(kw ? { link: kw } : {}) }); } showToast("Liste mise à jour"); renderOrg("after"); } catch (e) { showToast(orgErr(e)); go.disabled = false; } } });
@@ -1216,7 +1214,6 @@ function tripProposal(rows, bar) {
   const have = new Set(rows.map(r => norm(r.title))), items = TRIP_TPL.filter(([, t]) => !have.has(norm(t)));
   const box = el("section", { class: "card tl-prop trip-prop" }, el("h3", { text: "Liste type proposée" }));
   if (!items.length) { box.append(el("p", { class: "hint", text: "Votre liste contient déjà tout ce qui est proposé." }), el("button", { type: "button", class: "btn small", text: "Fermer", onclick: () => box.remove() })); bar.after(box); return; }
-  box.append(el("p", { class: "hint", text: "Décochez ce que vous ne voulez pas : seules les lignes cochées seront ajoutées." }));
   const list = el("div", { class: "tl-prop-list" }), checks = [];
   items.forEach(([k, t]) => { const cb = el("input", { type: "checkbox" }); cb.checked = true; checks.push(cb); list.append(el("label", { class: "tl-prop-row" }, cb, el("span", { class: "tl-prop-t", text: k }), el("span", { class: "tl-prop-n" }, el("b", { text: t })))); });
   const go = el("button", { type: "button", class: "btn small solid", onclick: async () => { go.disabled = true; try { for (let i = 0; i < items.length; i++) if (checks[i].checked) await orgStore.insert("org_trip", { kind: items[i][0], title: items[i][1], done: false }); showToast("Liste mise à jour"); renderOrg("trip_todo"); } catch (e) { showToast(orgErr(e)); go.disabled = false; } } });
@@ -1267,8 +1264,6 @@ function timelinePanel(rows, games) {
   });
   box.append(ol);
   const used = new Set(rows.map(r => r.game).filter(Boolean)), left = games.filter(g => g.chosen && g.name && !used.has(g.name));
-  if (left.length) box.append(el("p", { class: "hint", text: "Jeux retenus pas encore placés : " + left.map(g => g.name).join(", ") + ". Choisissez-les dans la colonne « Jeu / activité prévu » d'une étape." }));
-  else if (!games.some(g => g.chosen)) box.append(el("p", { class: "hint", text: "Cochez « Retenu » dans l'onglet Jeux pour les voir ici, puis placez-les dans une étape." }));
   return box;
 }
 /* --- Feuilles de route : le déroulé du jour J, décliné par invité ou par profil (famille, témoins…) --- */
@@ -1318,7 +1313,6 @@ function roadmapPanel(ctx) {
   wrap.append(el("div", { class: "rm-head" },
     el("h3", { text: rm ? (rm.kind === "profile" ? "Modèle « " + rm.name + " »" : "Feuille de route de " + nm(rm)) : "Feuilles de route par invité" }),
     el("div", { class: "rm-pick" }, el("label", {}, el("span", { text: "Afficher" }), sel), el("button", { type: "button", class: "btn small solid", text: "＋ Nouvelle feuille de route", onclick: () => openCreate({}) }))));
-  if (!rm) wrap.append(el("p", { class: "hint", text: "Le déroulé ci-dessous est celui de tout le monde. Créez une feuille de route pour un invité (ou un modèle pour un profil : famille, témoins…), personnalisez les étapes, imprimez-la et suivez son avancement." }));
 
   // création
   if (orgState.rmCreate) {
@@ -1390,7 +1384,7 @@ function roadmapPanel(ctx) {
         el("button", { type: "button", class: "btn small", text: rm.kind === "profile" ? "Appliquer à des invités…" : "Dupliquer pour d'autres invités…", title: "Crée des copies de cette feuille, une par invité coché", onclick: () => openCreate({ kind: "guest", src: rm.id, profile: rm.profile || "" }) }),
         rm.kind === "guest" ? el("button", { type: "button", class: "btn small", text: "En faire un modèle de profil", onclick: () => openCreate({ kind: "profile", src: rm.id, profile: rm.profile || "", name: rm.profile || "" }) }) : "",
         el("button", { type: "button", class: "btn small", text: "← Déroulé général", onclick: () => go(null) }),
-        el("button", { type: "button", class: "btn small danger", text: "Supprimer cette feuille", onclick: async () => {
+        el("button", { type: "button", class: "ibtn", text: "🗑️", title: "Supprimer cette feuille", "aria-label": "Supprimer cette feuille", onclick: async () => {
           if (!window.confirm("Supprimer cette feuille de route et ses " + steps.length + " étape(s) ?")) return;
           try { await remote.from("org_timeline").delete().eq("roadmap_id", rm.id); const { error } = await remote.from("org_roadmaps").delete().eq("id", rm.id); if (error) throw error; showToast("Feuille supprimée"); go(null); } catch (e) { showToast(orgErr(e)); }
         } })));
@@ -1438,11 +1432,11 @@ function planTabs(ctx) {
     el("button", { type: "button", class: "plan-tab plan-add", text: "＋", title: "Nouveau plan de tables", "aria-label": "Nouveau plan de tables", onclick: () => { orgState.planCreate = { name: "", src: "" }; renderOrg("seating"); } }));
   const cur = plans.find(p => p.id === planId), curName = cur ? cur.name : mainName;
   const tools = el("div", { class: "plan-tools" },
-    el("button", { type: "button", class: "btn small", text: "✎ Renommer", onclick: async () => {
+    el("button", { type: "button", class: "ibtn", text: "✏️", title: "Renommer ce plan", "aria-label": "Renommer ce plan", onclick: async () => {
       const v = (window.prompt("Nom du plan :", curName) || "").trim().slice(0, 60); if (!v || v === curName) return;
       try { if (cur) await orgStore.update("org_plans", cur.id, { name: v }); else await store.setSetting("seat_main_name", v); renderOrg("seating"); } catch (e) { showToast(orgErr(e)); } } }),
-    el("button", { type: "button", class: "btn small", text: "⧉ Dupliquer", title: "Crée un nouveau plan identique (tables, invités, disposition)", onclick: () => { orgState.planCreate = { name: curName + " (copie)", src: planId || "__main__" }; renderOrg("seating"); } }),
-    cur ? el("button", { type: "button", class: "btn small danger", text: "Supprimer ce plan", onclick: async () => {
+    el("button", { type: "button", class: "ibtn", text: "⧉", "aria-label": "Dupliquer ce plan", title: "Dupliquer ce plan (tables, invités, disposition)", onclick: () => { orgState.planCreate = { name: curName + " (copie)", src: planId || "__main__" }; renderOrg("seating"); } }),
+    cur ? el("button", { type: "button", class: "ibtn", text: "🗑️", title: "Supprimer ce plan", "aria-label": "Supprimer ce plan", onclick: async () => {
       const n = all.filter(r => r.plan_id === cur.id).length;
       if (!window.confirm("Supprimer le plan « " + cur.name + " » et ses " + n + " table(s) ? Les autres plans ne sont pas touchés.")) return;
       try { await remote.from("org_tables").delete().eq("plan_id", cur.id); const { error } = await remote.from("org_plans").delete().eq("id", cur.id); if (error) throw error; showToast("Plan supprimé"); go(null); } catch (e) { showToast(orgErr(e)); } } }) : "");
@@ -1536,7 +1530,7 @@ function guestsView(rows) {
       el("div", {}, el("span", { class: "gl-ql", text: "Mairie" }), seg(r, "presence_mairie", [["", "Non invité", "#8a8a7a"], ["OUI", "✅", G_COL.OUI], ["ATT", "⏳", G_COL.ATT], ["NON", "❌", G_COL.NON]], r.presence_mairie || "")),
       r.envoi ? el("div", {}, el("span", { class: "gl-ql", text: "Invitation" }), el("button", { type: "button", class: "gl-sb wide" + (r.invite_sent_at ? " on" : ""), style: "--c:" + G_COL.OUI, "aria-pressed": String(!!r.invite_sent_at), text: (G_ENVOI[r.envoi] || "✉") + " " + (r.invite_sent_at ? "Envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : "Marquer comme envoyée"), onclick: () => upd(r, { invite_sent_at: r.invite_sent_at ? null : new Date().toISOString() }) })) : "");
     box.append(quick, el("div", { class: "gl-kvs" }, row("Téléphone", r.tel), row("Adresse", r.adresse), row("Âge", r.age), row("Mode d'invitation", r.envoi), row("Allergie", r.allergie), row("Notes", r.notes)));
-    if (!box.querySelector(".gl-kv")) box.append(el("p", { class: "hint", text: "Pas d'autre information. Cliquez sur ✏️ pour compléter." }));
+    if (!box.querySelector(".gl-kv")) box.append(el("p", { class: "hint", text: "Aucun autre détail." }));
     return box;
   };
   const guestForm = r => {
@@ -1686,7 +1680,6 @@ async function renderOrgInner(key) {
     const box = el("section", { class: "card tl-prop" }, el("h3", { text: "Déroulé proposé" }));
     if (!items.length) { box.append(el("p", { class: "hint", text: "Votre déroulé contient déjà toutes les étapes proposées." }), el("button", { type: "button", class: "btn small", text: "Fermer", onclick: () => { box.remove(); tlProp = null; } })); }
     else {
-      box.append(el("p", { class: "hint", text: "Décochez ce que vous ne voulez pas : seules les étapes cochées seront ajoutées. Vos étapes ne sont jamais modifiées sans votre accord." }));
       const list = el("div", { class: "tl-prop-list" }), checks = [];
       items.forEach(it => {
         const cb = el("input", { type: "checkbox" }); cb.checked = true; checks.push(cb);
@@ -1720,14 +1713,14 @@ async function renderOrgInner(key) {
   }
   if (rows.length) {
     let selMode = false, selBar = null;
-    const delBtn = el("button", { type: "button", class: "btn small sel-toggle", text: "☑ Sélectionner pour supprimer" });
+    const delBtn = el("button", { type: "button", class: "ibtn sel-toggle", text: "☑", title: "Sélectionner plusieurs lignes à supprimer", "aria-label": "Sélectionner pour supprimer" });
     const rowsEls = () => [...host.querySelectorAll("[data-rid]")];
     const picked = () => rowsEls().filter(x => !x.hidden && x.querySelector(".sel-box:checked")).map(x => x.dataset.rid);
     const refresh = () => { if (!selBar) return; const n = picked().length; selBar.go.disabled = !n; selBar.go.textContent = "Supprimer la sélection (" + n + ")"; };
-    const stop = () => { selMode = false; delBtn.classList.remove("solid"); delBtn.textContent = "☑ Sélectionner pour supprimer"; host.classList.remove("sel-mode"); host.querySelectorAll(".sel-box,.sel-td,.sel-th").forEach(x => x.remove()); if (selBar) { selBar.box.remove(); selBar = null; } };
+    const stop = () => { selMode = false; delBtn.classList.remove("solid"); delBtn.setAttribute("aria-pressed", "false"); delBtn.textContent = "☑"; host.classList.remove("sel-mode"); host.querySelectorAll(".sel-box,.sel-td,.sel-th").forEach(x => x.remove()); if (selBar) { selBar.box.remove(); selBar = null; } };
     delBtn.addEventListener("click", () => {
       if (selMode) return stop();
-      selMode = true; delBtn.classList.add("solid"); delBtn.textContent = "✓ Terminer la sélection"; host.classList.add("sel-mode");
+      selMode = true; delBtn.classList.add("solid"); delBtn.setAttribute("aria-pressed", "true"); delBtn.textContent = "✓"; host.classList.add("sel-mode");
       host.querySelectorAll("table.org-table thead tr").forEach(tr => tr.prepend(el("th", { class: "sel-th" })));
       rowsEls().forEach(x => {
         const cb = el("input", { type: "checkbox", class: "sel-box", "aria-label": "Sélectionner cette ligne" });
@@ -1772,7 +1765,7 @@ async function renderOrgInner(key) {
     if (key === "guests") row.position = rows.reduce((m, r) => Math.max(m, r.position || 0), 0) + 1;
     try { await orgStore.insert(M.table, row); renderOrg(key); } catch (e) { showMsg(msg, orgErr(e), "err"); }
   });
-  const addBox = el("details", { class: "org-addbox" }, el("summary", {}, icon("Plus", 22), " Ajouter (" + M.label.toLowerCase() + ")"), form);
+  const addBox = el("details", { class: "org-addbox" }, el("summary", {}, "＋ Ajouter"), form);
   host.append(addBox);
   if (key === "seating") { const spw = host.querySelector(".seat-plan-wrap"); if (spw) spw.before(addBox); }   // le formulaire d'ajout passe au-dessus du plan
 
@@ -1780,12 +1773,12 @@ async function renderOrgInner(key) {
   let shown = rows;
   if (key === "after") shown = rows.filter(r => ((orgState.filter.astat || "all") === "all" || ((orgState.filter.astat || "all") === "done" ? r.done : !r.done)) && (!orgState.filter.acat || r.cat === orgState.filter.acat));
   if (key === "tasks") shown = rows.filter(r => (orgState.filter.status === "all" || (orgState.filter.status.startsWith("s:") ? statusOf(r) === orgState.filter.status.slice(2) : orgState.filter.status === "done" ? r.done : !r.done)) && (!orgState.filter.cat || r.cat === orgState.filter.cat));
-  if (!shown.length) { host.append(el("div", { class: "empty-ico" }, icon("Agneau couché", 44)), el("p", { class: "empty", text: rows.length ? "Aucune ligne avec ce filtre." : "Rien pour l'instant. Ajoutez une première ligne avec « Ajouter »." })); return; }
+  if (!shown.length) { host.append(el("div", { class: "empty-ico" }, icon("Agneau couché", 44)), el("p", { class: "empty", text: rows.length ? "Aucune ligne avec ce filtre." : "Rien pour l'instant." })); return; }
   if (key === "vendors" || key === "seating" || key === "budget" || key === "deco" || key === "games" || key === "after" || key === "trip_book" || key === "trip_days" || key === "trip_ideas") {
     const list = el("div", { class: "org-cards" }), hist = el("div", { class: "org-cards" });   // « hist » : achats déjà payés (déco), rangés en bas comme un historique
     const bar2 = el("div", { class: "org-fold" },
-      el("button", { class: "btn small", type: "button", text: "Tout déplier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = true; }) }),
-      el("button", { class: "btn small", type: "button", text: "Tout replier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = false; }) }));
+      el("button", { class: "ibtn", type: "button", text: "⊞", title: "Tout déplier", "aria-label": "Tout déplier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = true; }) }),
+      el("button", { class: "ibtn", type: "button", text: "⊟", title: "Tout replier", "aria-label": "Tout replier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = false; }) }));
     host.append(bar2);
     let lastCat = null;
     const payCls = (est, paid) => { est = Number(est) || 0; paid = Number(paid) || 0; return est <= 0 && paid <= 0 ? "" : paid >= est - 0.005 ? "pay-ok" : paid > 0 ? "pay-part" : "pay-no"; };
@@ -1815,13 +1808,13 @@ async function renderOrgInner(key) {
         cb.addEventListener("change", async () => { try { const patch = decoPatch(r, "bought", cb.checked); await orgStore.update(M.table, r.id, patch); Object.assign(r, patch); renderOrg(key); } catch (e) { cb.checked = !cb.checked; showToast(orgErr(e)); } });
         return [el("span", { class: "af-t" + (done ? " done" : "") }, cb, el("b", { text: r.name })), sm, el("span", { class: "num", text: done ? eur2(real) : (r.qty || 0) + " × " + eur2(r.unit || 0) + " = " + eur2(tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "wait" : done ? "ok" : ""), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : done ? "Payé" : "À acheter" })];
       }
-      if (key === "budget") return [el("b", { text: r.item }), el("span", { class: "sm", text: r.family ? "famille " + eur(r.family) : "" }), el("span", { class: "num", text: "prévu " + eur(r.estimated || 0) }), el("span", { class: "num pay " + payCls(r.estimated, r.paid), text: "● payé " + eur(r.paid || 0) })];
+      if (key === "budget") { const est = Number(r.estimated) || 0, pd = Number(r.paid) || 0, left = est - pd; return [el("span", { class: "bd-name" }, el("b", { text: r.item }), Number(r.family) > 0 ? el("small", { class: "gl-b", title: "Pris en charge par la famille", text: "👪 " + eur(r.family) }) : ""), el("span", { class: "num", text: est ? eur(est) : "—" }), el("span", { class: "num pay " + payCls(est, pd), text: pd ? eur(pd) : "—" }), el("span", { class: "num bd-left" + (left > 0.5 ? " due" : left < -0.5 ? " over" : " ok"), text: est || pd ? (Math.abs(left) < 0.5 ? "✓" : eur(left)) : "" })]; }
       const g = guestsOf(r).length; return [el("b", { text: r.name }), el("span", { class: "sm", text: r.shape || "Ronde" }), el("span", { class: "num", text: g + " / " + (r.capacity || "?") }), el("span", { class: "sm", text: "" })];
     };
     shown.forEach((r, i) => {
       if (key === "trip_days" && (r.date || "") !== lastCat) { lastCat = r.date || ""; list.append(el("h3", { class: "org-grp", text: r.date ? new Date(r.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Sans date" })); }
       if (key === "after" && afterPhase(r) !== lastCat) { lastCat = afterPhase(r); list.append(afterPhaseHead(lastCat, rows)); }
-      if (key === "budget" && r.cat !== lastCat) { lastCat = r.cat; const inCat = rows.filter(x => x.cat === r.cat), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), fam = inCat.reduce((a, x) => a + (Number(x.family) || 0), 0); list.append(el("h3", { class: "org-grp", text: (r.cat || "Sans poste") + " · " + eur(sub) + (fam ? " · dont famille " + eur(fam) : "") })); }
+      if (key === "budget" && r.cat !== lastCat) { lastCat = r.cat; const inCat = rows.filter(x => x.cat === r.cat), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), pdc = inCat.reduce((a, x) => a + (Number(x.paid) || 0), 0); list.append(el("div", { class: "org-grp bd-grp" }, el("span", { text: r.cat || "Sans poste" }), el("span", { class: "num", text: eur(sub) }), el("span", { class: "num", text: pdc ? eur(pdc) : "" }), el("span", { class: "num", text: "" }))); }
       if (key === "vendors" && r.role !== lastCat) { lastCat = r.role; list.append(el("h3", { class: "org-grp", text: (r.role || "Autre") + " · " + rows.filter(x => x.role === r.role).length })); }
       const card = el("details", { class: "card org-card", "data-rid": r.id });
       if (orgOpen.has(r.id)) card.open = true;
@@ -1843,22 +1836,23 @@ async function renderOrgInner(key) {
       const acts = el("div", { class: "org-card-actions" });
       if (key === "seating") {
         const swap = async d => { const o = shown[i + d]; if (!o) return; try { await orgStore.update(M.table, r.id, { position: o.position }); await orgStore.update(M.table, o.id, { position: r.position }); renderOrg(key); } catch (e) { showToast(orgErr(e)); } };
-        acts.append(el("button", { class: "btn small", type: "button", text: "▲", "aria-label": "Monter la table", disabled: i === 0, onclick: () => swap(-1) }), el("button", { class: "btn small", type: "button", text: "▼", "aria-label": "Descendre la table", disabled: i === shown.length - 1, onclick: () => swap(1) }));
+        acts.append(el("button", { class: "ibtn", type: "button", text: "▲", "aria-label": "Monter la table", disabled: i === 0, onclick: () => swap(-1) }), el("button", { class: "ibtn", type: "button", text: "▼", "aria-label": "Descendre la table", disabled: i === shown.length - 1, onclick: () => swap(1) }));
       }
-      acts.append(el("button", { class: "btn small danger", type: "button", text: "Supprimer", "aria-label": "Supprimer", onclick: async () => { try { await orgStore.remove(M.table, r.id); orgOpen.delete(r.id); renderOrg(key); } catch (e) { showToast(orgErr(e)); } } }));
+      acts.append(el("button", { class: "ibtn", type: "button", text: "🗑️", title: "Supprimer", "aria-label": "Supprimer", onclick: async () => { try { await orgStore.remove(M.table, r.id); orgOpen.delete(r.id); renderOrg(key); } catch (e) { showToast(orgErr(e)); } } }));
       if (key === "after") {
         const ed = afterEdit.has(r.id);
-        acts.prepend(el("button", { class: "btn small" + (ed ? " solid" : ""), type: "button", text: ed ? "✓ Terminé" : "✎ Modifier", "aria-label": ed ? "Terminer la modification" : "Modifier cette démarche", onclick: () => { if (ed) afterEdit.delete(r.id); else afterEdit.add(r.id); renderOrg(key); } }));
+        acts.prepend(el("button", { class: "ibtn" + (ed ? " on" : ""), type: "button", text: ed ? "✓" : "✏️", title: ed ? "Terminer la modification" : "Modifier", "aria-label": ed ? "Terminer la modification" : "Modifier cette démarche", onclick: () => { if (ed) afterEdit.delete(r.id); else afterEdit.add(r.id); renderOrg(key); } }));
         card.append(head, el("div", { class: "org-card-body" }, ed ? g : afterView(r), ed ? afterFiles(r) : "", acts));
       } else
       card.append(head, el("div", { class: "org-card-body" }, g, (key === "trip_book" || key === "trip_days") ? helpRow(r) : key === "after" ? afterExtras(r) : "", acts));
       (key === "deco" && decoBought(r) ? hist : list).append(card);
     });
     if (key === "budget" && decoS && (decoS.count || decoS.env)) {
-      const dc = el("div", { class: "card deco-link" }, el("b", { text: "Décoration et papeterie" }), el("span", { class: "sm", text: "compté depuis l'onglet séparé" + (decoS.env > 0 && decoS.items > decoS.env ? " · dépassement du budget global" : "") }),
-        el("span", { class: "num", text: (decoS.env > 0 ? "budget global " : "prévu ") + eur(decoS.total) }), el("span", { class: "num pay " + payCls(decoS.total, decoS.paid), text: "● payé " + eur(decoS.paid) }), el("button", { class: "btn small", type: "button", text: "Ouvrir l'onglet", onclick: () => renderOrg("deco") }));
+      const dec = (Number(decoS.total) || 0) - (Number(decoS.paid) || 0);
+      const dc = el("div", { class: "deco-link", role: "button", tabindex: "0", title: "Ouvrir l'onglet Décoration et papeterie", onclick: () => renderOrg("deco") }, el("span", { class: "bd-name" }, el("b", { text: "Décoration et papeterie" }), el("small", { class: "gl-b", text: decoS.env > 0 ? "budget global" : "onglet séparé" })), el("span", { class: "num", text: eur(decoS.total) }), el("span", { class: "num pay " + payCls(decoS.total, decoS.paid), text: decoS.paid ? eur(decoS.paid) : "—" }), el("span", { class: "num bd-left" + (dec > 0.5 ? " due" : " ok"), text: Math.abs(dec) < 0.5 ? "✓" : eur(dec) }));
       list.prepend(dc);
     }
+    if (key === "budget") list.prepend(el("div", { class: "bd-head" }, el("span", { text: "Dépense" }), el("span", { text: "Prévu" }), el("span", { text: "Payé" }), el("span", { text: "Reste" })));
     host.append(list);
     if (key === "deco" && hist.children.length) { const done = rows.filter(decoBought); host.append(el("details", { class: "deco-hist" }, el("summary", {}, "Historique · " + done.length + " achat" + (done.length > 1 ? "s" : "") + " payé" + (done.length > 1 ? "s" : "") + " · " + eur2(done.reduce((a, r) => a + decoSpent(r), 0))), hist)); }
     if (key === "deco" && rows.length) host.append(saleFold(rows));   // revente : section repliée en bas de page, pour plus tard
@@ -1900,7 +1894,7 @@ async function renderOrgInner(key) {
     });
     if (key === "seating") {
       const i = shown.indexOf(r), swap = async d => { const o = shown[i + d]; if (!o) return; try { await orgStore.update(M.table, r.id, { position: o.position }); await orgStore.update(M.table, o.id, { position: r.position }); renderOrg(key); } catch (e) { showToast(orgErr(e)); } };
-      tr.append(el("td", {}, el("button", { class: "btn small", type: "button", text: "▲", "aria-label": "Monter la table", disabled: i === 0, onclick: () => swap(-1) }), " ", el("button", { class: "btn small", type: "button", text: "▼", "aria-label": "Descendre la table", disabled: i === shown.length - 1, onclick: () => swap(1) })));
+      tr.append(el("td", {}, el("button", { class: "ibtn", type: "button", text: "▲", "aria-label": "Monter la table", disabled: i === 0, onclick: () => swap(-1) }), " ", el("button", { class: "ibtn", type: "button", text: "▼", "aria-label": "Descendre la table", disabled: i === shown.length - 1, onclick: () => swap(1) })));
     }
     if (key === "guests") {
       const send = el("button", { class: "btn small", type: "button", text: r.invite_sent_at ? "Renvoyer" : "Envoyer le lien", title: r.invite_sent_at ? "Envoyé le " + frDate(String(r.invite_sent_at).slice(0, 10)) : "Envoyer le lien d'invitation par e-mail", disabled: !isMail(r.email),
@@ -1917,7 +1911,7 @@ async function renderOrgInner(key) {
       tr.append(el("td", { class: "sendcell" }, manual ? mark : send, el("small", { class: "sentat", text: r.invite_sent_at ? "✓ " + frDate(String(r.invite_sent_at).slice(0, 10)) : "" })));
     }
     if (key === "after") tr.append(el("td", {}, isUrl(r.link) ? el("a", { class: "btn small", href: r.link, target: "_blank", rel: "noopener noreferrer", title: r.link, text: "↗ Ouvrir" }) : ""));
-    tr.append(el("td", {}, el("button", { class: "btn small danger", type: "button", text: "Supprimer", "aria-label": "Supprimer la ligne", onclick: async () => {
+    tr.append(el("td", {}, el("button", { class: "ibtn", type: "button", text: "🗑️", title: "Supprimer", "aria-label": "Supprimer la ligne", onclick: async () => {
       try { await orgStore.remove(M.table, r.id); renderOrg(key); } catch (e) { showToast(orgErr(e)); }
     } })));
     tb.append(tr);
@@ -2229,7 +2223,7 @@ async function renderToday() {
     cols.append(
       el("div", { class: "card" }, el("h3", { text: "À faire bientôt" }), tasks.length
         ? el("ul", { class: "today-list" }, ...tasks.map(t => el("li", { class: t.due && t.due < todayISO() ? "late" : "" }, el("span", { text: t.title }), el("small", { text: t.due ? frDate(t.due) : "sans date" }))))
-        : el("p", { class: "hint", text: "Aucune tâche en attente. Chargez le rétroplanning type dans Organisation." }),
+        : el("p", { class: "hint", text: "Aucune tâche en attente." }),
         el("button", { class: "btn small", type: "button", text: "Ouvrir les tâches", onclick: () => { showMain("org"); renderOrg("tasks"); } })),
       el("div", { class: "card" }, el("h3", { text: "Réponses des invités" }), el("p", { class: "bignum", text: oui + " présent" + (oui > 1 ? "s" : "") }), el("p", { class: "hint", text: non + " absent" + (non > 1 ? "s" : "") + (gl.length ? " · " + att + " en attente" : "") + " · date limite : 9 juillet 2027" }),
         el("button", { class: "btn small", type: "button", text: "Voir les invités", onclick: () => { showMain("org"); renderOrg("guests"); } })));

@@ -743,6 +743,31 @@ body.sorting .admin-side .admin-tabs button{outline:1.5px dashed var(--olive-sof
 @media print{.gl-tools,.gl-add,.ibtn{display:none}.gl-item{break-inside:avoid}}
 .deco-hist{margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper)}.deco-hist>summary{padding:10px 14px;cursor:pointer;font-size:.9rem;opacity:.85}.deco-hist .org-cards{padding:0 8px 8px}
 .org-sum-row .af-t{min-width:0}.org-sum-row .af-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibtn.on,.ibtn.solid{background:var(--olive);color:var(--paper);border-color:var(--olive)}
+details.org-addbox:not([open]){display:inline-block;width:auto;margin:0 6px 8px 0}
+details.org-addbox:not([open])>summary{min-height:34px;padding:4px 14px;font-size:.88rem;border-radius:999px;border:1px solid var(--olive-soft);background:var(--paper)}
+.org-fold{display:flex;gap:6px;justify-content:flex-end;margin:0 0 4px}
+.org-sum{gap:6px;margin-bottom:8px}.sum-chip{padding:4px 11px;min-width:0;border-radius:10px}.sum-chip b{font-size:.95rem}.sum-chip span{font-size:.72rem}
+.org-tools{gap:6px;margin:0 0 8px}
+.org-cards{gap:4px}
+details.org-card>summary.org-sum-row{padding:5px 10px 5px 26px;min-height:0;font-size:.84rem}
+.org-grp{margin:12px 0 4px;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;color:var(--olive);opacity:.85;font-family:inherit;font-weight:700}
+.empty{font-size:.9rem;opacity:.7}
+/* Budget : lignes compactes à colonnes alignées */
+#org-body[data-key="budget"] .org-cards{gap:2px}
+#org-body[data-key="budget"] details.org-card>summary.org-sum-row,.bd-head,.bd-grp,.deco-link{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px 92px;gap:6px 10px;align-items:center}
+#org-body[data-key="budget"] details.org-card>summary.org-sum-row{padding:4px 10px 4px 26px}
+.bd-name{display:flex;align-items:center;gap:8px;min-width:0}.bd-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#org-body[data-key="budget"] .num{text-align:right;font-variant-numeric:tabular-nums}
+.bd-head{padding:0 10px 0 26px;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;opacity:.6}.bd-head span:not(:first-child){text-align:right}
+.bd-grp{margin:10px 0 2px;padding:5px 10px 5px 26px;border-bottom:1px solid var(--olive-soft);font-size:.8rem}.bd-grp .num{font-weight:700}
+.bd-left.due{color:#a3392a;font-weight:700}.bd-left.ok{color:#2f6b1f}.bd-left.over{color:#8a6310}
+.deco-link{padding:6px 10px 6px 26px;margin:2px 0 6px;border:1px dashed var(--olive-soft);border-radius:10px;background:var(--paper);cursor:pointer;font-size:.84rem}.deco-link:hover{background:var(--paper-2)}
+@media(max-width:640px){#org-body[data-key="budget"] details.org-card>summary.org-sum-row,.bd-head,.bd-grp,.deco-link{grid-template-columns:minmax(0,1fr) 70px 70px 60px;gap:4px 6px;font-size:.78rem}.org-sum-row .sm,.org-sum-row .num:nth-of-type(2){display:revert}}
+#org-body:is([data-key="budget"],[data-key="deco"],[data-key="games"],[data-key="vendors"]){display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+#org-body:is([data-key="budget"],[data-key="deco"],[data-key="games"],[data-key="vendors"])>*{flex:0 0 auto}
+#org-body:is([data-key="budget"],[data-key="deco"],[data-key="games"],[data-key="vendors"])>:is(.org-sum,.org-cards,.card,.deco-hist,.sale-fold,.empty,.empty-ico,.tbl,.org-wrap){flex:1 1 100%}
+#org-body .org-fold{margin-left:auto;margin-bottom:6px}#org-body details.org-addbox{margin-bottom:6px}#org-body .org-tools{margin-bottom:6px}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -1376,7 +1401,6 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
       </div>
       <details class="diag">
         <summary>Tester la connexion à la base</summary>
-        <p class="hint" style="margin:.5rem 0">Vérifie que votre compte, la lecture et l'écriture des textes, des chants, des questions et des réponses fonctionnent.</p>
         <button class="btn small solid" id="diag-run" type="button">Lancer le test</button>
         <ul id="diag-list" class="diag-list"></ul>
       </details>
@@ -1402,7 +1426,6 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
           <h3 class="cat">Cagnotte de la nuit de noces</h3>
           <form class="card" id="pot-form" novalidate style="margin-bottom:22px">
             <h3>Cagnotte en ligne</h3>
-            <p class="hint">Collez le lien de votre cagnotte pour la nuit de noces (Leetchi, Lydia, PayPal...). Un bouton apparaît alors dans la rubrique Cadeaux et dans les questions. Laissez vide pour le retirer.</p>
             <label for="pot-url">Lien de la cagnotte<input id="pot-url" type="url" placeholder="https://"></label>
             <button class="btn solid" type="submit">Enregistrer</button>
             <p class="msg" id="pot-msg" role="status" hidden></p>
@@ -1420,8 +1443,6 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
             <label for="s-author">Auteur ou interprète (facultatif)<input id="s-author" maxlength="100"></label>
             <label for="s-audio">Lien audio (facultatif)<input id="s-audio" type="url" placeholder="Lien YouTube, ou lien direct vers un fichier .mp3"></label>
             <label for="s-lyrics">Paroles (facultatif)<textarea id="s-lyrics" maxlength="6000" style="min-height:120px" placeholder="Collez les paroles ici. Les invités pourront les afficher en cliquant sur « Voir les paroles »."></textarea></label>
-            <p class="hint">Les chants s'affichent sur le site dans l'ordre de la messe. Un nouveau chant se place automatiquement selon son moment (entrée, psaume, communion, sortie...). Utilisez les flèches ▲ ▼ du tableau pour ajuster l'ordre.</p>
-        <p class="hint">Un lien YouTube ou un lien direct vers un fichier .mp3 affiche un petit bouton « Écouter » qui joue le son, sans lecteur visible. Sans lien, le chant s'affiche sans bouton.</p>
             <button class="btn solid" type="submit">Ajouter le chant</button>
             <p class="msg" id="s-msg" role="status" hidden></p>
           </form>
@@ -1434,7 +1455,6 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
 
         <div id="tab-fq" hidden>
       <h3 class="cat">Ordre des questions</h3>
-          <p class="hint" style="margin-bottom:10px">Utilisez les flèches ▲ ▼ pour changer l'ordre d'affichage, et « Modifier » pour changer le texte d'une question ou de sa réponse (questions de base comprises).</p>
           <div class="tbl" style="margin-bottom:22px"><table><tbody id="fq-order"></tbody></table></div>
       <h3 class="cat">Questions ajoutées</h3>
           <form class="card" id="faq-form" novalidate style="margin-bottom:22px">
@@ -2028,7 +2048,7 @@ async function renderResponses(){
     el("td",{}, el("span",{class:"tag",text:a.presence === "non" ? "NON" : "OUI"})),
     el("td",{}, ...(a.allergies||"").split(", ").filter(Boolean).map(t => el("span",{class:"tag",text:t}))),
     el("td",{text:fmtDate(a.created_at)}),
-    el("td",{}, el("button",{class:"btn small danger",type:"button",text:"Supprimer","aria-label":`Supprimer la réponse de ${a.prenom} ${a.nom}`,onclick: async () => { await store.deleteResponse(a.id); renderResponses(); }})))));
+    el("td",{}, el("button",{class:"ibtn",type:"button",text:"🗑️",title:"Supprimer","aria-label":`Supprimer la réponse de ${a.prenom} ${a.nom}`,onclick: async () => { await store.deleteResponse(a.id); renderResponses(); }})))));
 }
 
 /* Ordre habituel d'une messe de mariage : sert à placer un nouveau chant au bon endroit */
@@ -2054,13 +2074,13 @@ async function renderSongAdmin(){
   list.forEach((x, i) => {
     const tr = el("tr",{},
       el("td",{style:"white-space:nowrap"},
-        el("button",{class:"btn small",type:"button",text:"▲","aria-label":"Monter " + x.title,disabled:i === 0,onclick:() => move(i, -1)}), " ",
-        el("button",{class:"btn small",type:"button",text:"▼","aria-label":"Descendre " + x.title,disabled:i === list.length - 1,onclick:() => move(i, 1)})),
+        el("button",{class:"ibtn",type:"button",text:"▲","aria-label":"Monter " + x.title,disabled:i === 0,onclick:() => move(i, -1)}), " ",
+        el("button",{class:"ibtn",type:"button",text:"▼","aria-label":"Descendre " + x.title,disabled:i === list.length - 1,onclick:() => move(i, 1)})),
       el("td",{text:x.moment}), el("td",{}, el("b",{text:x.title}), x.author ? el("div",{class:"hint",text:x.author}) : "", x.lyrics ? el("div",{class:"hint",text:"Paroles ajoutées"}) : ""),
       el("td",{style:"word-break:break-all",text:x.audio_url || "–"}),
       el("td",{style:"white-space:nowrap"},
-        el("button",{class:"btn small",type:"button",text:x.lyrics ? "Modifier les paroles" : "Ajouter les paroles",onclick:() => toggleLyricsEditor(tr, x)}), " ",
-        el("button",{class:"btn small danger",type:"button",text:"Supprimer","aria-label":"Supprimer " + x.title,onclick: async () => { await store.deleteSong(x.id); renderSongAdmin(); renderSongs(); }})));
+        el("button",{class:"ibtn",type:"button",text:x.lyrics ? "✏️" : "＋",title:x.lyrics ? "Modifier les paroles" : "Ajouter les paroles","aria-label":x.lyrics ? "Modifier les paroles" : "Ajouter les paroles",onclick:() => toggleLyricsEditor(tr, x)}), " ",
+        el("button",{class:"ibtn",type:"button",text:"🗑️",title:"Supprimer","aria-label":"Supprimer " + x.title,onclick: async () => { await store.deleteSong(x.id); renderSongAdmin(); renderSongs(); }})));
     rows.append(tr);
   });
 }
@@ -2109,9 +2129,9 @@ function renderFaqOrder(host = $("#fq-order")){
     host.append(el("tr", {},
       el("td", { text: it.f[0] + (edited ? "  (modifiée)" : "") }),
       el("td", { style: "white-space:nowrap" },
-        el("button", { class: "btn small", type: "button", text: "Modifier", "aria-label": "Modifier la question " + it.f[0], onclick: () => { editRow.hidden = !editRow.hidden; if (!editRow.hidden) qIn.focus(); } }), " ",
-        el("button", { class: "btn small", type: "button", text: "▲", "aria-label": "Monter la question " + it.f[0], disabled: i === 0, onclick: () => move(i, -1) }), " ",
-        el("button", { class: "btn small", type: "button", text: "▼", "aria-label": "Descendre la question " + it.f[0], disabled: i === items.length - 1, onclick: () => move(i, 1) }))), editRow);
+        el("button", { class: "ibtn", type: "button", text: "✏️", title: "Modifier", "aria-label": "Modifier la question " + it.f[0], onclick: () => { editRow.hidden = !editRow.hidden; if (!editRow.hidden) qIn.focus(); } }), " ",
+        el("button", { class: "ibtn", type: "button", text: "▲", "aria-label": "Monter la question " + it.f[0], disabled: i === 0, onclick: () => move(i, -1) }), " ",
+        el("button", { class: "ibtn", type: "button", text: "▼", "aria-label": "Descendre la question " + it.f[0], disabled: i === items.length - 1, onclick: () => move(i, 1) }))), editRow);
   });
 }
 async function renderFaqAdmin(){
@@ -2121,7 +2141,7 @@ async function renderFaqAdmin(){
   try { list = await store.listFaqExtra(); } catch { $("#fq-empty").hidden = false; return; }
   state.faqExtra = list; $("#fq-empty").hidden = list.length > 0; renderFaqOrder(); renderFaq();
   list.forEach(x => rows.append(el("tr",{}, el("td",{text:x.q}), el("td",{text:x.a}),
-    el("td",{}, el("button",{class:"btn small danger",type:"button",text:"Supprimer","aria-label":"Supprimer la question " + x.q,onclick: async () => { await store.deleteFaqExtra(x.id); renderFaqAdmin(); renderFaq(); }})))));
+    el("td",{}, el("button",{class:"ibtn",type:"button",text:"🗑️",title:"Supprimer","aria-label":"Supprimer la question " + x.q,onclick: async () => { await store.deleteFaqExtra(x.id); renderFaqAdmin(); renderFaq(); }})))));
 }
 async function loadPotField(){ try { $("#pot-url").value = await store.getSetting("cagnotte_url"); } catch {} }
 
@@ -2551,7 +2571,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611292312"></script>
+<script src="organisation.js?v=202611292314"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
