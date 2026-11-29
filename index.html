@@ -668,6 +668,14 @@ details.org-card>summary{position:relative}details.org-card>summary>.sel-box{pos
 .rm-panel .hint{margin:0;font-size:.82rem}.rm-grid,.rm-meta{gap:8px}.rm-grid label,.rm-meta label{font-size:.76rem}
 .rm-guests{max-height:170px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));padding:6px 8px}.rm-g{font-size:.82rem;line-height:1.2}.rm-g span{overflow-wrap:anywhere}
 .rm-gtools input{min-height:34px!important}.rm-chk span{font-size:.82rem}.rm-stats .sum-chip{padding:6px 12px}.rm-stats .sum-chip b{font-size:1.1rem}
+/* Plans de tables : onglets façon feuilles Excel */
+.plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
+.plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
+.plan-tab:hover{opacity:1}.plan-tab.on{background:var(--olive);color:var(--paper);font-weight:700;opacity:1}.plan-add{padding:6px 12px;font-weight:700}
+.plan-tools{display:flex;gap:8px;flex-wrap:wrap}.plan-tools .btn.small{min-height:30px;padding:2px 12px;font-size:.8rem}
+.plan-create{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;padding:10px 12px;border:1px dashed var(--olive-soft);border-radius:12px;background:var(--paper)}
+.plan-create label{display:grid;gap:2px;font-size:.76rem;font-weight:600}.plan-create input,.plan-create select{min-height:34px;padding:4px 10px;font-size:.88rem;width:auto;min-width:200px}
+@media print{.plan-wrap{display:none}}
 #rm-print{display:none}
 @media print{
   body.print-rm>*:not(#rm-print){display:none!important}
@@ -2467,7 +2475,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611251228"></script>
+<script src="organisation.js?v=202611291735"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

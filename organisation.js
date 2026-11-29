@@ -375,6 +375,22 @@ async function renameSeated(oldName, newName, othersWithSame) {
   }
   return renamed;
 }
+/* Un invité qui confirme son absence est retiré de tous les plans de tables (sa place devient libre) ; il n'apparaît plus « à placer » */
+async function purgeAbsentSeated() {
+  let guests, tabs; try { guests = await orgStore.list("org_guests"); tabs = await orgStore.list("org_tables"); } catch { return 0; }
+  const abs = new Map(), pres = new Map(), occ = new Map(), lines = t => String(t.guests || "").split("\n");
+  guests.forEach(g => { const k = norm(guestDisplay(g)); if (!k) return; if (g.presence === "NON") abs.set(k, (abs.get(k) || 0) + 1); else pres.set(k, (pres.get(k) || 0) + 1); });
+  if (!abs.size) return 0;
+  tabs.forEach(t => lines(t).forEach(x => { const k = norm(x.trim()); if (abs.has(k)) occ.set(k, (occ.get(k) || 0) + 1); }));
+  const budget = new Map([...abs].map(([k, n]) => [k, Math.min(n, Math.max(0, (occ.get(k) || 0) - (pres.get(k) || 0)))]));
+  let removed = 0;
+  for (const t of tabs) {
+    const arr = lines(t); let changed = false;
+    arr.forEach((x, i) => { const k = norm(x.trim()); if (k && (budget.get(k) || 0) > 0) { budget.set(k, budget.get(k) - 1); arr[i] = ""; removed++; changed = true; } });
+    if (changed) { try { await remote.from("org_tables").update({ guests: arr.join("\n") }).eq("id", t.id); } catch {} }
+  }
+  return removed;
+}
 const orgState = { key: "tasks", filter: { status: "todo", cat: "", gp: "", gq: "", gsort: "list", envoi: "" } };
 
 function sortRows(key, rows) {
@@ -1433,6 +1449,56 @@ function roadmapPanel(ctx) {
   }
   return wrap;
 }
+/* --- Plusieurs plans de tables, comme des feuilles Excel : un onglet par plan --- */
+async function seatCopyTables(src, planId) {
+  if (!src.length) return [];
+  const made = await orgStore.insert("org_tables", src.map(r => { const c = { ...r }; delete c.id; delete c.created_at; c.plan_id = planId; return c; }));
+  try {   // positions libres et rotations : recopiées pour les nouvelles tables
+    for (const k of ["seat_layout", "seat_rot"]) {
+      let m = {}; try { m = JSON.parse((await store.getSetting(k)) || "{}") || {}; } catch {}
+      let ch = false; src.forEach((r, i) => { if (m[r.id] !== undefined && made[i]) { m[made[i].id] = JSON.parse(JSON.stringify(m[r.id])); ch = true; } });
+      if (ch) await store.setSetting(k, JSON.stringify(m));
+    }
+  } catch {}
+  return made;
+}
+function planTabs(ctx) {
+  const { plans, planId, all, mainName, ready } = ctx;
+  const wrap = el("div", { class: "plan-wrap" });
+  if (!ready) return el("p", { class: "hint", text: "Pour créer plusieurs plans de tables, exécutez une fois supabase-tout-en-un.sql dans Supabase, puis rechargez la page." });
+  const go = id => { orgState.planId = id; orgState.planCreate = null; seatHist.undo.length = 0; seatHist.redo.length = 0; renderOrg("seating"); };
+  const tabs = el("div", { class: "plan-tabs", role: "tablist", "aria-label": "Plans de tables" });
+  const tab = (id, name) => el("button", { type: "button", role: "tab", class: "plan-tab" + (id === planId ? " on" : ""), "aria-selected": String(id === planId), text: name, onclick: () => go(id) });
+  tabs.append(tab(null, mainName), ...plans.map(p => tab(p.id, p.name)),
+    el("button", { type: "button", class: "plan-tab plan-add", text: "＋", title: "Nouveau plan de tables", "aria-label": "Nouveau plan de tables", onclick: () => { orgState.planCreate = { name: "", src: "" }; renderOrg("seating"); } }));
+  const cur = plans.find(p => p.id === planId), curName = cur ? cur.name : mainName;
+  const tools = el("div", { class: "plan-tools" },
+    el("button", { type: "button", class: "btn small", text: "✎ Renommer", onclick: async () => {
+      const v = (window.prompt("Nom du plan :", curName) || "").trim().slice(0, 60); if (!v || v === curName) return;
+      try { if (cur) await orgStore.update("org_plans", cur.id, { name: v }); else await store.setSetting("seat_main_name", v); renderOrg("seating"); } catch (e) { showToast(orgErr(e)); } } }),
+    el("button", { type: "button", class: "btn small", text: "⧉ Dupliquer", title: "Crée un nouveau plan identique (tables, invités, disposition)", onclick: () => { orgState.planCreate = { name: curName + " (copie)", src: planId || "__main__" }; renderOrg("seating"); } }),
+    cur ? el("button", { type: "button", class: "btn small danger", text: "Supprimer ce plan", onclick: async () => {
+      const n = all.filter(r => r.plan_id === cur.id).length;
+      if (!window.confirm("Supprimer le plan « " + cur.name + " » et ses " + n + " table(s) ? Les autres plans ne sont pas touchés.")) return;
+      try { await remote.from("org_tables").delete().eq("plan_id", cur.id); const { error } = await remote.from("org_plans").delete().eq("id", cur.id); if (error) throw error; showToast("Plan supprimé"); go(null); } catch (e) { showToast(orgErr(e)); } } }) : "");
+  wrap.append(tabs, tools);
+  if (orgState.planCreate) {
+    const pre = orgState.planCreate, nameIn = el("input", { type: "text", "aria-label": "Nom du plan", placeholder: "ex. Plan B, Version mamie, Brouillon…", maxlength: "60" }); nameIn.value = pre.name || "";
+    const src = el("select", { "aria-label": "Partir de" }, el("option", { value: "", text: "D'un plan vide" }), el("option", { value: "__main__", text: "D'une copie de « " + mainName + " »" }), ...plans.map(p => el("option", { value: p.id, text: "D'une copie de « " + p.name + " »" }))); src.value = pre.src || "";
+    const msg = el("p", { class: "msg", role: "status", hidden: true });
+    const ok = el("button", { type: "button", class: "btn small solid", text: "Créer le plan", onclick: async () => {
+      const name = nameIn.value.trim(); if (!name) { showMsg(msg, "Donnez un nom au plan.", "err"); return; }
+      ok.disabled = true;
+      try {
+        const [row] = await orgStore.insert("org_plans", { name, position: plans.length + 1 });
+        if (src.value) { const sid = src.value === "__main__" ? null : src.value; await seatCopyTables(all.filter(r => (r.plan_id || null) === sid), row.id); }
+        showToast("Plan « " + name + " » créé"); go(row.id);
+      } catch (e) { showMsg(msg, orgErr(e), "err"); ok.disabled = false; }
+    } });
+    wrap.append(el("div", { class: "plan-create" }, el("label", {}, el("span", { text: "Nom" }), nameIn), el("label", {}, el("span", { text: "Départ" }), src), ok, el("button", { type: "button", class: "btn small", text: "Annuler", onclick: () => { orgState.planCreate = null; renderOrg("seating"); } }), msg));
+  }
+  return wrap;
+}
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
@@ -1443,6 +1509,10 @@ async function renderOrgInner(key) {
   let cleared = false; const clearHost = () => { if (!cleared) { cleared = true; host.dataset.key = key; host.replaceChildren(); } };   // l'ancien contenu reste affiché jusqu'à ce que le nouveau soit prêt : plus de page blanche entre deux rafraîchissements
   if (key === "notes") { clearHost(); return renderNotes(host, () => tok === orgTok); }
   const M = ORG[key]; let rows = [], tripAll = [];
+  if (key === "seating" && (orgState.needPurge !== false || Date.now() - (orgState.purgeAt || 0) > 60000)) {   // absents confirmés : retirés des plans avant l'affichage
+    orgState.needPurge = false; orgState.purgeAt = Date.now();
+    const n = await purgeAbsentSeated(); if (tok !== orgTok) return; if (n) showToast(n + " invité" + (n > 1 ? "s" : "") + " absent" + (n > 1 ? "s" : "") + " retiré" + (n > 1 ? "s" : "") + " du plan de tables");
+  }
   try { rows = await orgStore.list(M.table); if (key.startsWith("trip_")) { tripAll = rows; rows = rows.filter(M.accept); } } catch (e) { clearHost(); host.append(el("p", { class: "msg err", text: "Impossible de charger : " + explainErr(e) + " Exécutez supabase-tout-en-un.sql dans Supabase." })); return; }
   if (tok !== orgTok) return;
   if (key === "after") {   // anciennes lignes : le lien de recherche est remplacé par la page exacte de la démarche
@@ -1451,6 +1521,18 @@ async function renderOrgInner(key) {
       const hit = AFTER_TPL.find(t => norm(t[1]) === norm(r.title) && /^https:/.test(t[2])); if (!hit) continue;
       try { const { error } = await remote.from(M.table).update({ link: hit[2] }).eq("id", r.id); if (!error) r.link = hit[2]; } catch {}
     }
+  }
+  let planCtx = null;
+  if (key === "seating") {   // plusieurs plans de tables : on n'affiche que les tables du plan choisi
+    const all = rows; let plans = [], ready = true, mainName = "Plan principal";
+    try { plans = await orgStore.list("org_plans"); } catch { ready = false; }
+    try { mainName = (await store.getSetting("seat_main_name")) || mainName; } catch {}
+    if (tok !== orgTok) return;
+    plans.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+    const id = ready && orgState.planId && plans.some(x => x.id === orgState.planId) ? orgState.planId : null; orgState.planId = id;
+    rows = all.filter(r => (r.plan_id || null) === id);
+    if (id) M.defaults.plan_id = id; else delete M.defaults.plan_id;
+    planCtx = { plans, planId: id, all, mainName, ready };
   }
   let rmCtx = null;
   if (key === "timeline") {   // le déroulé général, ou la feuille de route d'un invité / d'un profil
@@ -1474,7 +1556,7 @@ async function renderOrgInner(key) {
   const decoS = key === "budget" ? await decoStats() : key === "deco" ? { env: await getDecoBudget() } : null; if (tok !== orgTok) return;
   let sumBox;
   if (key.startsWith("trip_")) { const th = await tripHeader(key, tripAll); if (tok !== orgTok) return; clearHost(); host.append(th.head); sumBox = th.sum; host.append(sumBox); }
-  else { sumBox = orgSummary(key, rows, decoS); clearHost(); host.append(sumBox); }
+  else { sumBox = orgSummary(key, rows, decoS); clearHost(); if (planCtx) host.append(planTabs(planCtx)); host.append(sumBox); }
   if (rmCtx) host.append(roadmapPanel(rmCtx));
   if (key === "trip_help") { host.append(tripHelpPanel()); return; }
   if (key === "trip_reco") { host.append(tripRecoPanel(tripAll)); return; }
@@ -1726,6 +1808,7 @@ async function renderOrgInner(key) {
         const v = readInput(f, inp);
         try { const patch = { [f.k]: v }; if (key === "tasks" && f.k === "done") patch.status = v ? "Terminé" : (statusOf(r) === "Terminé" ? "À faire" : statusOf(r)); if (key === "tasks" && f.k === "status") patch.done = v === "Terminé"; const oldGuestName = key === "guests" ? guestDisplay(r) : "";
           await orgStore.update(M.table, r.id, patch); Object.assign(r, patch);
+          if (key === "guests" && f.k === "presence" && v === "NON") { const n = await purgeAbsentSeated(); orgState.needPurge = false; orgState.purgeAt = Date.now(); if (n) showToast(guestDisplay(r) + " retiré(e) du plan de tables"); }
           if (key === "guests" && (f.k === "nom" || f.k === "prenom")) { const nb = await renameSeated(oldGuestName, guestDisplay(r), rows.filter(x => x.id !== r.id && guestDisplay(x) === oldGuestName).length); if (nb) showToast("Nom mis à jour aussi dans le plan de tables"); } if (key === "tasks" || key === "budget" || key === "seating" || key === "timeline" || (key === "guests" && (f.k === "presence" || f.k === "allergie" || f.k === "envoi" || f.k === "age"))) renderWhenIdle(key); else showToast("Enregistré"); }
         catch (e) { showToast(orgErr(e)); }
       };

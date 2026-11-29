@@ -303,3 +303,16 @@ revoke all on public.org_roadmaps from anon;
 grant select, insert, update, delete on public.org_roadmaps to authenticated;
 alter table public.org_timeline add column if not exists roadmap_id uuid references public.org_roadmaps(id) on delete cascade;
 notify pgrst, 'reload schema';
+
+-- 27. Plusieurs plans de tables (un plan = un « onglet » ; les tables sans plan forment le plan principal)
+create table if not exists public.org_plans (
+  id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
+  name text not null check (char_length(name) between 1 and 120), position integer
+);
+alter table public.org_plans enable row level security;
+drop policy if exists org_plans_admin on public.org_plans;
+create policy org_plans_admin on public.org_plans for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.org_plans from anon;
+grant select, insert, update, delete on public.org_plans to authenticated;
+alter table public.org_tables add column if not exists plan_id uuid references public.org_plans(id) on delete cascade;
+notify pgrst, 'reload schema';
