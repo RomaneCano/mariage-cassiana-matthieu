@@ -316,3 +316,7 @@ revoke all on public.org_plans from anon;
 grant select, insert, update, delete on public.org_plans to authenticated;
 alter table public.org_tables add column if not exists plan_id uuid references public.org_plans(id) on delete cascade;
 notify pgrst, 'reload schema';
+
+-- 28. Décoration : case « payé » (le prix d'achat réel prime sur prix à l'unité × nombre)
+alter table public.org_deco add column if not exists bought boolean;
+notify pgrst, 'reload schema';

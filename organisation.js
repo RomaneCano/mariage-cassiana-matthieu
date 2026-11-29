@@ -110,7 +110,7 @@ const ORG = {
   deco: { table: "org_deco", label: "Décoration et papeterie", order: "created_at", defaults: { qty: 1 }, fields: [
     { k: "name", l: "Article", t: "text", req: true, span: 6, ph: "ex. miroirs, bougies, menus…" },
     { k: "link", l: "Lien", t: "text", span: 6, ph: "https://… (page du produit)" },
-    { k: "unit", l: "Prix à l'unité (€)", t: "number", sec: "Achat", span: 2 }, { k: "qty", l: "Nombre total", t: "number", span: 2 }, { k: "paid", l: "Payé (€)", t: "number", span: 2 },
+    { k: "unit", l: "Prix à l'unité (€)", t: "number", sec: "Achat", span: 2 }, { k: "qty", l: "Nombre", t: "number", span: 2 }, { k: "bought", l: "Payé", t: "check", span: 2 }, { k: "paid", l: "Prix d'achat réel, au total (€), si différent", t: "number", span: 6 },
     { k: "for_sale", l: "À revendre après le mariage", t: "check", sec: "Revente", span: 2 }, { k: "sale_price", l: "Prix de revente souhaité, au total (€)", t: "number", span: 4 },
     { k: "sold", l: "Vendu", t: "check", span: 2 }, { k: "sold_price", l: "Vendu pour (€)", t: "number", span: 2 }, { k: "sold_to", l: "Vendu à / où", t: "text", span: 2, ph: "ex. Leboncoin, Vinted, une amie…" },
     { k: "notes", l: "Notes", t: "text", span: 6 }] },
@@ -403,6 +403,7 @@ function sortRows(key, rows) {
   if (key === "after") { const pi = r => AFTER_PHASES.findIndex(x => x.k === afterPhase(r)); return by((a, b) => pi(a) - pi(b) || (!!a.done - !!b.done) || String(a.due || "9999").localeCompare(String(b.due || "9999")) || (CATS_AFTER.indexOf(a.cat) < 0 ? 99 : CATS_AFTER.indexOf(a.cat)) - (CATS_AFTER.indexOf(b.cat) < 0 ? 99 : CATS_AFTER.indexOf(b.cat)) || String(a.title).localeCompare(String(b.title), "fr")); }
   if (key === "trip_book" || key === "trip_days") return by((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")) || String(a.time || "").localeCompare(String(b.time || "")) || String(a.title).localeCompare(String(b.title), "fr"));
   if (key === "trip_todo") return by((a, b) => (!!a.done - !!b.done) || TRIP_TODO.indexOf(a.kind) - TRIP_TODO.indexOf(b.kind) || String(a.due || "9999").localeCompare(String(b.due || "9999")) || String(a.title).localeCompare(String(b.title), "fr"));
+  if (key === "deco") return by((a, b) => (decoBought(a) - decoBought(b)) || String(a.created_at || "").localeCompare(String(b.created_at || "")));
   if (key === "seating") return by((a, b) => (a.position || 0) - (b.position || 0) || String(a.name).localeCompare(String(b.name), "fr", { numeric: true }));
   if (key === "timeline") { const k = t => { const [h, m] = String(t || "99:00").split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); }; return by((a, b) => k(a.time) - k(b.time)); }
   return by((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
@@ -519,13 +520,11 @@ function orgSummary(key, rows, deco) {
     const cost = rows.reduce((a, r) => a + (Number(r.cost) || 0), 0), paidA = rows.reduce((a, r) => a + (Number(r.paid) || 0), 0);
     if (cost > 0) { chip("frais prévus", eur2(cost), "c-alg"); chip("reste à payer", eur2(Math.max(0, cost - paidA)), cost - paidA > 0.005 ? "warn" : "good"); }
   } else if (key === "deco") {
-    const articles = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), total = rows.reduce((a, r) => a + (Number(r.unit) || 0) * (Number(r.qty) || 0), 0), env = deco ? deco.env : 0;
-    const paidD = rows.reduce((a, r) => a + (Number(r.paid) || 0), 0), resteD = total - paidD;
-    if (env > 0) { chip("budget global déco + papeterie", eur2(env), "c-link"); chip(env - total >= 0 ? "encore disponible" : "dépassement", eur2(Math.abs(env - total)), env - total >= 0 ? "good" : "warn"); }
-    chip("références", String(rows.length), "c-all"); chip("articles au total", String(articles), "c-kid"); chip("dépenses prévues", eur2(total), "c-alg");
+    const total = rows.reduce((a, r) => a + decoPlanned(r), 0), env = deco ? deco.env : 0, spent = rows.reduce((a, r) => a + decoSpent(r), 0), todo = rows.filter(r => !decoBought(r)), toBuy = todo.reduce((a, r) => a + decoPlanned(r), 0);
+    if (env > 0) { chip("budget global", eur2(env), "c-link"); chip(env - total >= 0 ? "encore disponible" : "dépassement", eur2(Math.abs(env - total)), env - total >= 0 ? "good" : "warn"); }
+    chip("à acheter", todo.length + " · " + eur2(toBuy), "c-wait"); chip("déjà payé", eur2(spent), spent > 0 ? "good" : "c-all");
     const fs = rows.filter(r => r.for_sale && !r.sold), sd = rows.filter(r => r.sold);
     if (fs.length || sd.length) { chip("à revendre", fs.length + " · espéré " + eur2(fs.reduce((a, r) => a + (Number(r.sale_price) || 0), 0)), "c-hand"); if (sd.length) chip("déjà vendu", eur2(sd.reduce((a, r) => a + (Number(r.sold_price) || 0), 0)), "good"); }
-    chip("payé", eur2(paidD), total > 0 && resteD <= 0.005 ? "good" : "c-ok"); if (paidD > 0) chip("reste à payer", eur2(Math.max(0, resteD)), resteD > 0.005 ? "warn" : "good");   // masqué tant que rien n'est payé (il répéterait « dépenses prévues »)
   } else if (key === "budget") {
     const s = f => rows.reduce((a, r) => a + (Number(r[f]) || 0), 0), dT = deco ? deco.total : 0, dP = deco ? deco.paid : 0;
     const est = s("estimated") + dT, paid = s("paid") + dP, total = est, fam = s("family");   // le budget global inclut l'onglet « Décoration et papeterie »
@@ -836,7 +835,17 @@ async function renderOrg(key) {
   return r;
 }
 const getDecoBudget = async () => { try { return Number(String((await store.getSetting("deco_budget")) || "").replace(",", ".")) || 0; } catch { return 0; } };
-async function decoStats() { try { const l = await orgStore.list("org_deco"), env = await getDecoBudget(), items = l.reduce((a, r) => a + (Number(r.unit) || 0) * (Number(r.qty) || 0), 0); return { items, env, total: env > 0 ? Math.max(env, items) : items, paid: l.reduce((a, r) => a + (Number(r.paid) || 0), 0), count: l.length }; } catch { return null; } }
+const decoPlanned = r => (Number(r.unit) || 0) * (Number(r.qty) || 0);
+const decoBought = r => r.bought === true || (r.bought == null && Number(r.paid) > 0);   // anciennes lignes : un montant payé vaut « acheté »
+const decoSpent = r => decoBought(r) ? (Number(r.paid) > 0 ? Number(r.paid) : decoPlanned(r)) : 0;   // le prix d'achat réel prime sur « prix à l'unité × nombre »
+/* « Payé » coché : reprend prix à l'unité × nombre ; un prix d'achat saisi vaut achat, sans écart à combler (promo, remise…) */
+function decoPatch(r, k, v) {
+  if (k === "bought") return v ? { bought: true, paid: Number(r.paid) > 0 ? r.paid : (Math.round(decoPlanned(r) * 100) / 100 || null) } : { bought: false, paid: null };
+  if (k === "paid") return Number(v) > 0 ? { paid: v, bought: true } : { paid: null };
+  if ((k === "unit" || k === "qty") && decoBought(r) && Math.abs((Number(r.paid) || 0) - decoPlanned(r)) < 0.005) { const nr = { ...r, [k]: v }; return { [k]: v, paid: Math.round(decoPlanned(nr) * 100) / 100 || null }; }
+  return { [k]: v };
+}
+async function decoStats() { try { const l = await orgStore.list("org_deco"), env = await getDecoBudget(), items = l.reduce((a, r) => a + decoPlanned(r), 0); return { items, env, total: env > 0 ? Math.max(env, items) : items, paid: l.reduce((a, r) => a + decoSpent(r), 0), count: l.length }; } catch { return null; } }
 let saleOpen = false;
 function saleFold(rows) {
   const nSale = rows.filter(r => r.for_sale && !r.sold).length, nSold = rows.filter(r => r.sold).length;
@@ -1773,7 +1782,7 @@ async function renderOrgInner(key) {
   if (key === "tasks") shown = rows.filter(r => (orgState.filter.status === "all" || (orgState.filter.status.startsWith("s:") ? statusOf(r) === orgState.filter.status.slice(2) : orgState.filter.status === "done" ? r.done : !r.done)) && (!orgState.filter.cat || r.cat === orgState.filter.cat));
   if (!shown.length) { host.append(el("div", { class: "empty-ico" }, icon("Agneau couché", 44)), el("p", { class: "empty", text: rows.length ? "Aucune ligne avec ce filtre." : "Rien pour l'instant. Ajoutez une première ligne avec « Ajouter »." })); return; }
   if (key === "vendors" || key === "seating" || key === "budget" || key === "deco" || key === "games" || key === "after" || key === "trip_book" || key === "trip_days" || key === "trip_ideas") {
-    const list = el("div", { class: "org-cards" });
+    const list = el("div", { class: "org-cards" }), hist = el("div", { class: "org-cards" });   // « hist » : achats déjà payés (déco), rangés en bas comme un historique
     const bar2 = el("div", { class: "org-fold" },
       el("button", { class: "btn small", type: "button", text: "Tout déplier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = true; }) }),
       el("button", { class: "btn small", type: "button", text: "Tout replier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = false; }) }));
@@ -1798,7 +1807,14 @@ async function renderOrgInner(key) {
       if (key === "trip_days") return [el("b", { text: (r.time ? String(r.time).slice(0, 5).replace(":", "h") + " · " : "") + r.title }), el("span", { class: "sm" }, (r.place || "") + (isUrl(r.link) ? "  " : ""), linkA()), el("span", { class: "num", text: r.price ? eur2(r.price) : "" }), el("span", {})];
       if (key === "trip_ideas") return [el("b", { text: (r.done ? "★ " : "") + r.title }), el("span", { class: "sm" }, (r.place || "") + (isUrl(r.link) ? "  " : ""), linkA()), el("span", { class: "num", text: r.price ? eur2(r.price) : "" }), el("span", { class: "st-badge " + (r.done ? "ok" : ""), text: r.done ? "Retenu" : "Idée" })];
       if (key === "vendors") return [el("b", { text: r.name }), badge(r.status), el("span", { class: "num", text: r.price != null ? eur(r.price) : "" }), el("span", { class: "sm", text: r.phone || r.email || r.contact || r.location || "" })];
-      if (key === "deco") { const tot = (Number(r.unit) || 0) * (Number(r.qty) || 0), pd = Number(r.paid) || 0, sm = el("span", { class: "sm" }); if (isUrl(r.link)) sm.append(el("a", { class: "lnk", href: r.link, target: "_blank", rel: "noopener noreferrer", title: r.link, text: "Voir le lien ↗", onclick: e => e.stopPropagation() })); const st = tot > 0 && pd >= tot - 0.005 ? "Payé" : pd > 0 ? "Partiel" : "À payer"; return [el("b", { text: r.name }), sm, el("span", { class: "num", text: (r.qty || 0) + " × " + eur2(r.unit || 0) + " = " + eur2(tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "wait" : st === "Payé" ? "ok" : st === "Partiel" ? "wait" : "no"), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : st === "Partiel" ? "Payé " + eur2(pd) : st })]; }
+      if (key === "deco") {
+        const tot = decoPlanned(r), done = decoBought(r), real = decoSpent(r), sm = el("span", { class: "sm" });
+        if (isUrl(r.link)) sm.append(el("a", { class: "lnk", href: r.link, target: "_blank", rel: "noopener noreferrer", title: r.link, text: "Voir le lien ↗", onclick: e => e.stopPropagation() }));
+        const cb = el("input", { type: "checkbox", "aria-label": "Payé", title: done ? "Payé : décocher pour remettre dans les achats à faire" : "Cocher quand c'est payé (reprend prix à l'unité × nombre)" }); cb.checked = done;
+        cb.addEventListener("click", e => e.stopPropagation());
+        cb.addEventListener("change", async () => { try { const patch = decoPatch(r, "bought", cb.checked); await orgStore.update(M.table, r.id, patch); Object.assign(r, patch); renderOrg(key); } catch (e) { cb.checked = !cb.checked; showToast(orgErr(e)); } });
+        return [el("span", { class: "af-t" + (done ? " done" : "") }, cb, el("b", { text: r.name })), sm, el("span", { class: "num", text: done ? eur2(real) : (r.qty || 0) + " × " + eur2(r.unit || 0) + " = " + eur2(tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "wait" : done ? "ok" : ""), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : done ? "Payé" : "À acheter" })];
+      }
       if (key === "budget") return [el("b", { text: r.item }), el("span", { class: "sm", text: r.family ? "famille " + eur(r.family) : "" }), el("span", { class: "num", text: "prévu " + eur(r.estimated || 0) }), el("span", { class: "num pay " + payCls(r.estimated, r.paid), text: "● payé " + eur(r.paid || 0) })];
       const g = guestsOf(r).length; return [el("b", { text: r.name }), el("span", { class: "sm", text: r.shape || "Ronde" }), el("span", { class: "num", text: g + " / " + (r.capacity || "?") }), el("span", { class: "sm", text: "" })];
     };
@@ -1819,7 +1835,7 @@ async function renderOrgInner(key) {
         inp.addEventListener("change", async () => {
           let v = readInput(f, inp);
           if (f.k === "link") { const u = cleanUrl(v); if (u === false) { showToast("Ce lien n'est pas valide : collez l'adresse complète de la page."); inp.value = r.link || ""; return; } v = u; inp.value = u || ""; }
-          try { await orgStore.update(M.table, r.id, { [f.k]: v }); r[f.k] = v; fill(); setTimeout(() => { if (!card.contains(document.activeElement)) renderOrg(key); }, 200); } catch (e) { showToast(orgErr(e)); }
+          try { const was = key === "deco" ? decoBought(r) : null, patch = key === "deco" ? decoPatch(r, f.k, v) : { [f.k]: v }; await orgStore.update(M.table, r.id, patch); Object.assign(r, patch); fill(); if (key === "deco" && decoBought(r) !== was) { renderWhenIdle(key); return; } setTimeout(() => { if (!card.contains(document.activeElement)) renderOrg(key); }, 200); } catch (e) { showToast(orgErr(e)); }
         });
         if (f.sec && f.sec !== lastSec) { g.append(el("h5", { class: "fsec", text: f.sec })); lastSec = f.sec; }
         g.append(el("label", { class: labelCls(f) }, el("span", { text: f.l }), inp));
@@ -1836,7 +1852,7 @@ async function renderOrgInner(key) {
         card.append(head, el("div", { class: "org-card-body" }, ed ? g : afterView(r), ed ? afterFiles(r) : "", acts));
       } else
       card.append(head, el("div", { class: "org-card-body" }, g, (key === "trip_book" || key === "trip_days") ? helpRow(r) : key === "after" ? afterExtras(r) : "", acts));
-      list.append(card);
+      (key === "deco" && decoBought(r) ? hist : list).append(card);
     });
     if (key === "budget" && decoS && (decoS.count || decoS.env)) {
       const dc = el("div", { class: "card deco-link" }, el("b", { text: "Décoration et papeterie" }), el("span", { class: "sm", text: "compté depuis l'onglet séparé" + (decoS.env > 0 && decoS.items > decoS.env ? " · dépassement du budget global" : "") }),
@@ -1844,6 +1860,7 @@ async function renderOrgInner(key) {
       list.prepend(dc);
     }
     host.append(list);
+    if (key === "deco" && hist.children.length) { const done = rows.filter(decoBought); host.append(el("details", { class: "deco-hist" }, el("summary", {}, "Historique · " + done.length + " achat" + (done.length > 1 ? "s" : "") + " payé" + (done.length > 1 ? "s" : "") + " · " + eur2(done.reduce((a, r) => a + decoSpent(r), 0))), hist)); }
     if (key === "deco" && rows.length) host.append(saleFold(rows));   // revente : section repliée en bas de page, pour plus tard
     return;
   }

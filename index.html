@@ -741,6 +741,8 @@ body.sorting .admin-side .admin-tabs button{outline:1.5px dashed var(--olive-sof
 .gl-f.chkrow{display:flex;align-items:center;gap:8px;font-weight:400}.gl-f.chkrow input{width:16px;height:16px;min-height:0}.gl-done{grid-column:1/-1;display:flex;justify-content:flex-end}
 @media(max-width:700px){.gl-head{flex-wrap:wrap}.gl-name{flex-basis:calc(100% - 140px)}.gl-badges{order:5;flex-basis:100%}}
 @media print{.gl-tools,.gl-add,.ibtn{display:none}.gl-item{break-inside:avoid}}
+.deco-hist{margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--paper)}.deco-hist>summary{padding:10px 14px;cursor:pointer;font-size:.9rem;opacity:.85}.deco-hist .org-cards{padding:0 8px 8px}
+.org-sum-row .af-t{min-width:0}.org-sum-row .af-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2549,7 +2551,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611292310"></script>
+<script src="organisation.js?v=202611292312"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
