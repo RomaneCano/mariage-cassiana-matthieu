@@ -706,6 +706,41 @@ details.org-card>summary{position:relative}details.org-card>summary>.sel-box{pos
 body.sorting .admin-side .admin-tabs button{outline:1.5px dashed var(--olive-soft);outline-offset:1px}
 .admin-side .admin-tabs button .mv{margin-left:auto}
 @media print{.admin-side{display:none!important}.admin-layout{display:block}}
+/* Invités : liste visuelle */
+.gl{display:grid;gap:10px}
+.gl-tools{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center}.gl-sp{flex:1}
+.gl-q{max-width:230px;min-height:36px;padding:4px 12px;font-size:.88rem;border-radius:999px}
+.gl-chips{display:flex;gap:4px;flex-wrap:wrap}
+.gl-chip{min-height:0;padding:4px 11px;border-radius:999px;border:1px solid var(--olive-soft);background:var(--paper);color:var(--olive);font:inherit;font-size:.82rem;cursor:pointer;white-space:nowrap}
+.gl-chip b{font-weight:700}.gl-chip:hover{background:var(--paper-2)}
+.gl-chip.on{background:var(--olive);color:var(--paper);border-color:var(--olive)}
+.gl-chip.s-OUI.on{background:#3f7d3a;border-color:#3f7d3a}.gl-chip.s-NON.on{background:#b3402f;border-color:#b3402f}.gl-chip.s-ATT.on{background:#c58a1a;border-color:#c58a1a}
+.gl-chip.s-OUI b{color:#3f7d3a}.gl-chip.s-NON b{color:#b3402f}.gl-chip.s-ATT b{color:#a8741a}.gl-chip.on b{color:inherit}
+.gl-add{display:flex;gap:8px;flex-wrap:wrap}.gl-add[hidden]{display:none}.gl-add input{min-height:36px;padding:4px 12px;width:auto;min-width:160px;font-size:.9rem}
+.gl-count{opacity:.7}.gl-count:empty{display:none}
+.gl-list{display:grid;gap:5px}
+.gl-item{background:var(--paper-2);border-radius:12px;border-left:5px solid var(--c);overflow:hidden}.gl-item[hidden]{display:none}
+.gl-head{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 12px;cursor:pointer;min-height:44px}
+.gl-head:hover{background:rgba(118,119,63,.07)}
+.gl-dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+.gl-name{flex:0 1 260px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}.gl-name span{font-size:.8rem;letter-spacing:.04em;opacity:.8}
+.gl-badges{display:flex;gap:5px;flex-wrap:wrap;flex:1;min-width:0;align-items:center}
+.gl-b{font-size:.78rem;padding:1px 8px;border-radius:999px;background:var(--paper);border:1px solid var(--line);white-space:nowrap;line-height:1.5}
+.gl-b.kid{background:#e9f1fb;border-color:#b9cde6;font-size:.95rem;padding:0 7px}.gl-b.alg{background:#fbeede;border-color:#e5c595;color:#8a5a14}
+.gl-b.mai{border-color:var(--c);color:var(--c)}.gl-b.env{opacity:.65}.gl-b.env.sent{opacity:1;background:#e3f0df;border-color:#a9cba2;color:#2f6b1f}.gl-b.chk{background:#f1e6f7;border-color:#cdb0de}
+.gl-pill{font-size:.76rem;padding:2px 10px;border-radius:999px;background:var(--c);color:#fff;white-space:nowrap;flex:none}
+.ibtn.sm{width:28px;height:28px;font-size:.85rem;border-color:transparent;background:transparent;flex:none}.ibtn.sm:hover{background:var(--paper);border-color:var(--olive-soft)}
+.gl-card,.gl-form{padding:10px 14px 14px;border-top:1px solid var(--line);background:var(--paper)}
+.gl-quick{display:flex;gap:6px 22px;flex-wrap:wrap;margin-bottom:8px}.gl-quick>div{display:grid;gap:3px}.gl-ql{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;opacity:.7}
+.gl-seg{display:flex;gap:4px;flex-wrap:wrap}
+.gl-sb{min-height:0;padding:4px 12px;border-radius:999px;border:1px solid var(--c);background:transparent;color:var(--c);font:inherit;font-size:.82rem;cursor:pointer;white-space:nowrap}
+.gl-sb.on{background:var(--c);color:#fff}.gl-sb:hover:not(.on){background:var(--paper-2)}
+.gl-kvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 18px}.gl-kv{display:grid}.gl-kv span{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;opacity:.65}.gl-kv b{font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
+.gl-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px 12px}
+.gl-f{display:grid;gap:2px;font-size:.76rem;font-weight:600;min-width:0}.gl-f.wide{grid-column:1/-1}.gl-f input:not([type=checkbox]),.gl-f select,.gl-f textarea{min-height:34px;padding:4px 10px;font-size:.88rem;width:100%}
+.gl-f.chkrow{display:flex;align-items:center;gap:8px;font-weight:400}.gl-f.chkrow input{width:16px;height:16px;min-height:0}.gl-done{grid-column:1/-1;display:flex;justify-content:flex-end}
+@media(max-width:700px){.gl-head{flex-wrap:wrap}.gl-name{flex-basis:calc(100% - 140px)}.gl-badges{order:5;flex-basis:100%}}
+@media print{.gl-tools,.gl-add,.ibtn{display:none}.gl-item{break-inside:avoid}}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2514,7 +2549,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611292308"></script>
+<script src="organisation.js?v=202611292310"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

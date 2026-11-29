@@ -121,7 +121,7 @@ const ORG = {
     { k: "contact", l: "Contact", t: "text" }, { k: "phone", l: "Téléphone", t: "text" }, { k: "email", l: "E-mail", t: "text" },
     { k: "availability", l: "Disponibilité", t: "text" }, { k: "deposit", l: "Acompte (€)", t: "number" }, { k: "notes", l: "Notes", t: "long", wide: true }] },
   guests: { table: "org_guests", label: "Invités", order: "position", defaults: { presence: "ATT" }, fields: [
-    { k: "nom", l: "Nom de famille", t: "long" }, { k: "prenom", l: "Prénom", t: "long", req: true }, { k: "tel", l: "Téléphone", t: "text" }, { k: "email", l: "E-mail", t: "text" },
+    { k: "nom", l: "Nom de famille", t: "long" }, { k: "prenom", l: "Prénom", t: "long", req: true }, { k: "tel", l: "Téléphone", t: "text" },
     { k: "presence_mairie", l: "Présence mairie", t: "select", o: ["ATT", "OUI", "NON"], labels: { ATT: "En attente", OUI: "Présent(e)", NON: "Absent(e)" }, blank: "Non invité(e)" },
     { k: "presence", l: "Présence cérémonie", t: "select", o: ["ATT", "OUI", "NON"], labels: { ATT: "En attente", OUI: "Présent(e)", NON: "Absent(e)" } },
     { k: "allergie", l: "Allergie", t: "long" }, { k: "adresse", l: "Adresse", t: "long" },
@@ -486,28 +486,11 @@ async function syncSheet(silent) {
 const scheduleSheetSync = () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(() => syncSheet(true), 4000); };
 const SHEET_URL = "https://docs.google.com/spreadsheets/d/1SgGemnXjo-43lK3OXvgsrz1SolY3qrb3utOY1PdD11I/edit?gid=0#gid=0";   // tableur des invités (mis à jour par le script Google à chaque réponse)
 const INVITE_KEY_LS = "mariage:invite-key";
-/* Envoi du lien d'invitation par e-mail : le script Google envoie le message depuis le Gmail des mariés (clé d'envoi requise) */
-async function sendInvite(g) {
-  const url = (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL) || "";
-  if (!url) throw new Error("L'envoi par e-mail n'est pas encore activé.");
-  let key = ""; try { key = sessionStorage.getItem(INVITE_KEY_LS) || ""; } catch {}
-  if (!key) throw new Error("Saisissez d'abord le mot de passe d'envoi (bloc « Envoyer le lien d'invitation par e-mail »).");
-  const body = JSON.stringify({ action: "invite", key, to: g.email.trim(), prenom: g.prenom || "", site: location.origin + location.pathname });
-  try {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body });
-    const j = await r.json();
-    if (!j.ok) throw new Error(j.error || "Envoi refusé par le script.");
-    return "ok";
-  } catch (e) {
-    if (e instanceof TypeError) return "envoyé, réponse non lisible";   // le message est parti ; ne jamais renvoyer automatiquement
-    throw e;
-  }
-}
 async function sendRoadmap(rm, steps, g, force) {
   const url = (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL) || "";
   if (!url) throw new Error("L'envoi par e-mail n'est pas encore activé.");
-  let key = ""; try { key = sessionStorage.getItem(INVITE_KEY_LS) || ""; } catch {}
-  if (!key) throw new Error("Saisissez d'abord le mot de passe d'envoi (onglet Invités, bloc « Envoyer le lien d'invitation par e-mail »).");
+  let key = ""; try { key = sessionStorage.getItem(INVITE_KEY_LS) || localStorage.getItem(INVITE_KEY_LS + ":keep") || ""; } catch {}
+  if (!key) { key = (window.prompt("Mot de passe d'envoi :") || "").trim(); if (!key) throw new Error("Envoi annulé."); try { sessionStorage.setItem(INVITE_KEY_LS, key); } catch {} }
   const body = JSON.stringify({ action: "roadmap", key, force: !!force, to: String(g.email || "").trim(), prenom: g.prenom || "", message: rm.message || "",
     steps: steps.map(r => ({ time: r.time || "", end_time: r.end_time || "", title: r.title || "", kind: r.kind || "", place: r.place || "", notes: r.notes || "" })) });
   try {
@@ -828,31 +811,6 @@ async function seatPlan(rows) {
 }
 
 
-function invitePanel(rows) {
-  const box = el("details", { class: "card org-invite" }, el("summary", {}, icon("Alliances", 22), " Envoyer le lien d'invitation par e-mail"));
-  const eligible = () => rows.filter(r => r.envoi === "Lien" && isMail(r.email) && !r.invite_sent_at);
-  const keyIn = el("input", { type: "password", autocomplete: "off", placeholder: "Mot de passe d'envoi", "aria-label": "Mot de passe d'envoi", style: "max-width:320px" });
-  try { keyIn.value = sessionStorage.getItem(INVITE_KEY_LS) || ""; } catch {}
-  keyIn.addEventListener("input", () => { try { sessionStorage.setItem(INVITE_KEY_LS, keyIn.value); } catch {} });
-  const status = el("p", { class: "hint", role: "status" });
-  const btn = el("button", { type: "button", class: "btn solid small" });
-  const n0 = eligible().length; btn.textContent = n0 ? "Envoyer le lien aux " + n0 + " invité" + (n0 > 1 ? "s" : "") + " « Lien » avec e-mail, pas encore contactés" : "Aucun invité « Lien » à contacter (ajoutez une adresse e-mail)"; btn.disabled = !n0;
-  btn.addEventListener("click", async () => {
-    const list = eligible(); if (!list.length) return;
-    if (!window.confirm("Envoyer le lien d'invitation à " + list.length + " personne(s) depuis votre Gmail ? Chacune ne le recevra qu'une fois.")) return;
-    btn.disabled = true; let ok = 0;
-    for (const g of list) {
-      status.textContent = "Envoi " + (ok + 1) + " / " + list.length + " : " + (g.prenom || "") + " " + (g.nom || "") + "…";
-      try { await sendInvite(g); const when = new Date().toISOString(); await orgStore.update("org_guests", g.id, { invite_sent_at: when }); g.invite_sent_at = when; ok++; }
-      catch (e) { status.textContent = "⚠ Arrêt à " + (g.prenom || "") + " : " + (e.message || e) + " (" + ok + " envoi(s) réussi(s))."; btn.disabled = false; return; }
-      await new Promise(r => setTimeout(r, 700));
-    }
-    showToast(ok + " invitation(s) envoyée(s)"); renderOrg("guests");
-  });
-  box.append(
-    el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center" }, keyIn, btn, infoTip("Renseignez l'e-mail de l'invité et choisissez « Lien » dans la colonne Invitation. Il reçoit le lien du site et un bouton pour confirmer sa présence, une seule fois.")), status);
-  return box;
-}
 let orgTok = 0, lastOrgKey = null;
 /* Redessine l'onglet en gardant la position de défilement (sinon la page remontait en haut à chaque modification) */
 /* Redessine l'onglet seulement quand vous avez fini de saisir : une heure ou une date « valide » dès le premier chiffre tapé, un redessin immédiat vous ferait perdre la main au milieu de la saisie */
@@ -1412,10 +1370,12 @@ function roadmapPanel(ctx) {
       g && g.presence_mairie ? el("p", { class: "hint", text: "Cet invité est convié à la mairie (" + ({ OUI: "présent", NON: "absent", ATT: "réponse en attente" }[g.presence_mairie] || "") + ")." }) : "",
       el("div", { class: "rm-act" },
         el("button", { type: "button", class: "btn small solid", text: "🖨 Imprimer la feuille", onclick: () => rmPrint(rm, steps, who) }),
-        rm.kind === "guest" ? el("button", { type: "button", class: "btn small", text: rm.sent ? "✉ Renvoyer par e-mail" : "✉ Envoyer par e-mail", disabled: !(g && isMail(g.email)) || !steps.length, title: g && isMail(g.email) ? "Envoie le planning à " + g.email.trim() + " depuis cassmattas@gmail.com" : "Renseignez l'e-mail de cet invité dans l'onglet Invités", onclick: async e => {
-          if (!window.confirm((rm.sent ? "Cette feuille a déjà été envoyée. La renvoyer à " : "Envoyer la feuille de route à ") + g.email.trim() + " ?")) return;
+        rm.kind === "guest" ? el("button", { type: "button", class: "btn small", text: rm.sent ? "✉ Renvoyer par e-mail" : "✉ Envoyer par e-mail", disabled: !g || !steps.length, title: "Envoie le planning à l'invité depuis cassmattas@gmail.com", onclick: async e => {
+          let addr = String(g.email || "").trim();
+          if (!isMail(addr)) { addr = (window.prompt("Adresse e-mail de " + nm(rm) + " :") || "").trim(); if (!addr) return; if (!isMail(addr)) { showToast("Cette adresse e-mail n'est pas valide."); return; } }
+          if (!window.confirm((rm.sent ? "Cette feuille a déjà été envoyée. La renvoyer à " : "Envoyer la feuille de route à ") + addr + " ?")) return;
           const b = e.currentTarget; b.disabled = true; b.textContent = "Envoi…";
-          try { const res = await sendRoadmap(rm, steps, g, rm.sent); await upd(rm, { sent: true, sent_at: todayISO() }); showToast("Feuille envoyée à " + g.email.trim() + (res === "ok" ? "" : " (vérifiez dans Gmail > Envoyés)")); }
+          try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast("Feuille envoyée à " + addr + (res === "ok" ? "" : " (vérifiez dans Gmail > Envoyés)")); }
           catch (err) { showToast(err.message || String(err)); b.disabled = false; b.textContent = "✉ Envoyer par e-mail"; }
         } }) : "",
         el("button", { type: "button", class: "btn small", text: rm.kind === "profile" ? "Appliquer à des invités…" : "Dupliquer pour d'autres invités…", title: "Crée des copies de cette feuille, une par invité coché", onclick: () => openCreate({ kind: "guest", src: rm.id, profile: rm.profile || "" }) }),
@@ -1495,6 +1455,111 @@ function planTabs(ctx) {
   }
   return wrap;
 }
+/* --- Invités : liste visuelle et synthétique ; la fiche s'ouvre au clic, le crayon permet de modifier --- */
+const G_COL = { OUI: "#3f7d3a", NON: "#b3402f", ATT: "#c58a1a" }, G_LAB = { OUI: "Présent(e)", NON: "Absent(e)", ATT: "En attente" };
+const G_ENVOI = { "Courrier": "📮", "Lien": "🔗", "Remise en main": "🤝" };
+const guestEdit = new Set();
+const guestKid = r => { const n = parseInt(String(r.age || "").replace(/[^\d]/g, ""), 10); return !isNaN(n) && n <= 12; };
+async function saveGuest(r, patch, rows) {
+  const old = guestDisplay(r);
+  await orgStore.update("org_guests", r.id, patch); Object.assign(r, patch);
+  if (patch.nom !== undefined || patch.prenom !== undefined) { const nb = await renameSeated(old, guestDisplay(r), rows.filter(x => x.id !== r.id && guestDisplay(x) === old).length); if (nb) showToast("Nom mis à jour aussi dans le plan de tables"); }
+  if (patch.presence === "NON") { const n = await purgeAbsentSeated(); orgState.needPurge = false; orgState.purgeAt = Date.now(); if (n) showToast(guestDisplay(r) + " retiré(e) du plan de tables"); }
+}
+function guestsView(rows) {
+  const F = orgState.filter; F.gflags = F.gflags || {};
+  const wrap = el("div", { class: "gl" });
+  const c = f => rows.filter(f).length;
+  const cnt = { all: rows.length, OUI: c(r => r.presence === "OUI"), ATT: c(r => !r.presence || r.presence === "ATT"), NON: c(r => r.presence === "NON") };
+  const flagDefs = [["mairie", "🏛", "Mairie", r => !!r.presence_mairie], ["alg", "🥜", "Allergies", r => !!(r.allergie && r.allergie.trim())], ["kid", "🧒", "Enfants", guestKid], ["unsent", "✉", "Invitation à envoyer", r => !!r.envoi && !r.invite_sent_at], ["chk", "❓", "À vérifier", r => !!r.a_verifier]];
+  // ---- barre d'outils
+  const q = el("input", { type: "search", class: "gl-q", placeholder: "🔍 Rechercher…", "aria-label": "Rechercher un invité" }); q.value = F.gq || "";
+  const stat = el("div", { class: "gl-chips", role: "group", "aria-label": "Présence" });
+  const sChip = (v, label, n) => { const b = el("button", { type: "button", class: "gl-chip s-" + (v || "all") + ((F.gp || "") === v ? " on" : ""), "aria-pressed": String((F.gp || "") === v) }, el("b", { text: String(n) }), " " + label); b.addEventListener("click", () => { F.gp = (F.gp || "") === v ? "" : v; paintFilters(); apply(); }); return b; };
+  const fl = el("div", { class: "gl-chips gl-flags", role: "group", "aria-label": "Critères" });
+  const sheetSt = (sheetStatusEl = el("small", { class: "sheet-status", text: "" }));
+  let kept = false; try { kept = !!localStorage.getItem(INVITE_KEY_LS + ":keep"); } catch {}
+  if (kept) { sheetSt.textContent = "Synchronisation automatique activée"; if (!window.__sheetOpenSynced) { window.__sheetOpenSynced = true; setTimeout(() => syncSheet(true), 800); } }
+  const addBox = el("form", { class: "gl-add", hidden: true, novalidate: true });
+  const aPre = el("input", { type: "text", placeholder: "Prénom", "aria-label": "Prénom", required: true }), aNom = el("input", { type: "text", placeholder: "Nom de famille", "aria-label": "Nom de famille" });
+  addBox.append(aPre, aNom, el("button", { type: "submit", class: "btn solid small", text: "Ajouter" }));
+  addBox.addEventListener("submit", async ev => {
+    ev.preventDefault(); const p = aPre.value.trim(); if (!p) { aPre.focus(); return; }
+    try { await orgStore.insert("org_guests", { prenom: p, nom: aNom.value.trim() || null, presence: "ATT", position: rows.reduce((m, r) => Math.max(m, r.position || 0), 0) + 1 }); renderOrg("guests"); } catch (e) { showToast(orgErr(e)); }
+  });
+  const tools = el("div", { class: "gl-tools" }, q, stat, fl, el("span", { class: "gl-sp" }),
+    el("button", { type: "button", class: "ibtn", title: "Ajouter un invité", "aria-label": "Ajouter un invité", text: "＋", onclick: () => { addBox.hidden = !addBox.hidden; if (!addBox.hidden) aPre.focus(); } }),
+    el("button", { type: "button", class: "ibtn", title: (F.gsort || "list") === "az" ? "Revenir à l'ordre de ma liste" : "Trier de A à Z", "aria-label": "Changer l'ordre", text: (F.gsort || "list") === "az" ? "A→Z" : "↕", onclick: () => { F.gsort = (F.gsort || "list") === "az" ? "list" : "az"; renderOrg("guests"); } }),
+    el("a", { class: "ibtn", href: SHEET_URL, target: "_blank", rel: "noopener noreferrer", title: "Ouvrir le Google Sheet", "aria-label": "Ouvrir le Google Sheet", text: "📄" }),
+    el("button", { type: "button", class: "ibtn", title: "Synchroniser le Google Sheet (le site fait foi : présences, allergies, téléphones, adresses, âges ; rien n'est supprimé dans le tableur)", "aria-label": "Synchroniser le Google Sheet", text: "🔄", onclick: () => syncSheet(false) }), sheetSt);
+  const paintFilters = () => {
+    stat.replaceChildren(sChip("", "Tous", cnt.all), sChip("OUI", "Présents", cnt.OUI), sChip("ATT", "En attente", cnt.ATT), sChip("NON", "Absents", cnt.NON));
+    fl.replaceChildren(...flagDefs.filter(([k, , , f]) => k !== "chk" || c(f)).map(([k, ico, label, f]) => { const b = el("button", { type: "button", class: "gl-chip fl" + (F.gflags[k] ? " on" : ""), title: label, "aria-pressed": String(!!F.gflags[k]) }, ico + " " + c(f)); b.addEventListener("click", () => { F.gflags[k] = !F.gflags[k]; paintFilters(); apply(); }); return b; }));
+  };
+  // ---- liste
+  const list = el("div", { class: "gl-list" });
+  const itemFor = r => {
+    const open = orgOpen.has(r.id), ed = guestEdit.has(r.id), st = r.presence || "ATT";
+    const it = el("div", { class: "gl-item" + (open ? " open" : ""), "data-rid": r.id, style: "--c:" + G_COL[st] });
+    const nameEl = el("div", { class: "gl-name" }, el("b", { text: r.prenom || "—" }), " ", el("span", { text: (r.nom || "").toUpperCase() }));
+    const badges = el("div", { class: "gl-badges" });
+    if (guestKid(r)) badges.append(el("span", { class: "gl-b kid", title: "Enfant" + (r.age ? " (" + r.age + ")" : ""), text: "🧒" }));
+    if (r.allergie && r.allergie.trim()) badges.append(el("span", { class: "gl-b alg", title: "Allergie : " + r.allergie.trim(), text: "🥜 " + (r.allergie.trim().length > 16 ? r.allergie.trim().slice(0, 15) + "…" : r.allergie.trim()) }));
+    if (r.presence_mairie) badges.append(el("span", { class: "gl-b mai", style: "--c:" + G_COL[r.presence_mairie], title: "Mairie : " + (G_LAB[r.presence_mairie] || ""), text: "🏛" }));
+    if (r.envoi) badges.append(el("span", { class: "gl-b env" + (r.invite_sent_at ? " sent" : ""), title: r.envoi + (r.invite_sent_at ? " : envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : " : pas encore envoyée"), text: (G_ENVOI[r.envoi] || "✉") + (r.invite_sent_at ? " ✓" : "") }));
+    if (r.a_verifier) badges.append(el("span", { class: "gl-b chk", title: "Réponse reçue du site, à vérifier", text: "❓" }));
+    const head = el("div", { class: "gl-head", role: "button", tabindex: "0", "aria-expanded": String(open) }, el("span", { class: "gl-dot", title: G_LAB[st] }), nameEl, badges, el("span", { class: "gl-pill", text: G_LAB[st] }),
+      el("button", { type: "button", class: "ibtn sm", title: "Modifier", "aria-label": "Modifier " + guestDisplay(r), text: "✏️", onclick: e => { e.stopPropagation(); orgOpen.add(r.id); if (guestEdit.has(r.id)) guestEdit.delete(r.id); else guestEdit.add(r.id); redraw(r); } }),
+      el("button", { type: "button", class: "ibtn sm", title: "Supprimer", "aria-label": "Supprimer " + guestDisplay(r), text: "🗑️", onclick: async e => { e.stopPropagation(); if (!window.confirm("Supprimer " + guestDisplay(r) + " de la liste ?")) return; try { await orgStore.remove("org_guests", r.id); orgOpen.delete(r.id); guestEdit.delete(r.id); renderOrg("guests"); } catch (er) { showToast(orgErr(er)); } } }));
+    const toggle = () => { if (orgOpen.has(r.id)) orgOpen.delete(r.id); else orgOpen.add(r.id); redraw(r); };
+    head.addEventListener("click", toggle); head.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === head) { e.preventDefault(); toggle(); } });
+    it.append(head);
+    if (open) it.append(ed ? guestForm(r) : guestCard(r));
+    it.dataset.q = norm(guestDisplay(r) + " " + (r.nom || "")); return it;
+  };
+  const upd = async (r, patch) => { try { await saveGuest(r, patch, rows); redraw(r); paintFilters(); } catch (e) { showToast(orgErr(e)); } };
+  const seg = (r, key, opts, cur) => el("div", { class: "gl-seg", role: "group" }, ...opts.map(([v, label, col]) => el("button", { type: "button", class: "gl-sb" + (cur === v ? " on" : ""), style: "--c:" + col, "aria-pressed": String(cur === v), text: label, onclick: () => upd(r, { [key]: v }) })));
+  const guestCard = r => {
+    const box = el("div", { class: "gl-card" });
+    const row = (label, val) => val ? el("div", { class: "gl-kv" }, el("span", { text: label }), el("b", { text: val })) : "";
+    const quick = el("div", { class: "gl-quick" },
+      el("div", {}, el("span", { class: "gl-ql", text: "Cérémonie" }), seg(r, "presence", [["OUI", "✅ Présent", G_COL.OUI], ["ATT", "⏳ En attente", G_COL.ATT], ["NON", "❌ Absent", G_COL.NON]], r.presence || "ATT")),
+      el("div", {}, el("span", { class: "gl-ql", text: "Mairie" }), seg(r, "presence_mairie", [["", "Non invité", "#8a8a7a"], ["OUI", "✅", G_COL.OUI], ["ATT", "⏳", G_COL.ATT], ["NON", "❌", G_COL.NON]], r.presence_mairie || "")),
+      r.envoi ? el("div", {}, el("span", { class: "gl-ql", text: "Invitation" }), el("button", { type: "button", class: "gl-sb wide" + (r.invite_sent_at ? " on" : ""), style: "--c:" + G_COL.OUI, "aria-pressed": String(!!r.invite_sent_at), text: (G_ENVOI[r.envoi] || "✉") + " " + (r.invite_sent_at ? "Envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : "Marquer comme envoyée"), onclick: () => upd(r, { invite_sent_at: r.invite_sent_at ? null : new Date().toISOString() }) })) : "");
+    box.append(quick, el("div", { class: "gl-kvs" }, row("Téléphone", r.tel), row("Adresse", r.adresse), row("Âge", r.age), row("Mode d'invitation", r.envoi), row("Allergie", r.allergie), row("Notes", r.notes)));
+    if (!box.querySelector(".gl-kv")) box.append(el("p", { class: "hint", text: "Pas d'autre information. Cliquez sur ✏️ pour compléter." }));
+    return box;
+  };
+  const guestForm = r => {
+    const g = el("div", { class: "gl-form" });
+    ORG.guests.fields.filter(f => f.k !== "email" && f.k !== "presence" && f.k !== "presence_mairie" && f.k !== "a_verifier" && f.k !== "envoi").forEach(f => {
+      const inp = fieldInput(f, r[f.k], r);
+      inp.addEventListener("change", async () => { try { const v = readInput(f, inp); await saveGuest(r, { [f.k]: v }, rows); paintFilters(); const it = list.querySelector('[data-rid="' + r.id + '"]'); if (it) { const h = it.querySelector(".gl-head"); const nu = itemFor(r); h.replaceWith(nu.querySelector(".gl-head")); } } catch (e) { showToast(orgErr(e)); } });
+      g.append(el("label", { class: "gl-f " + (f.k === "notes" || f.k === "allergie" || f.k === "adresse" ? "wide" : "") }, el("span", { text: f.l }), inp));
+    });
+    const envSel = fieldInput(ORG.guests.fields.find(f => f.k === "envoi"), r.envoi, r); envSel.addEventListener("change", async () => { try { await saveGuest(r, { envoi: readInput({ t: "select" }, envSel) }, rows); redraw(r); } catch (e) { showToast(orgErr(e)); } });
+    g.append(el("label", { class: "gl-f" }, el("span", { text: "Mode d'invitation" }), envSel));
+    const chk = el("label", { class: "gl-f chkrow" }, el("input", { type: "checkbox" }), el("span", { text: "À vérifier" })); chk.querySelector("input").checked = !!r.a_verifier; chk.querySelector("input").addEventListener("change", e => upd(r, { a_verifier: e.target.checked }));
+    g.append(chk, el("div", { class: "gl-done" }, el("button", { type: "button", class: "btn small solid", text: "✓ Terminé", onclick: () => { guestEdit.delete(r.id); redraw(r); } })));
+    return g;
+  };
+  const redraw = r => { const old = list.querySelector('[data-rid="' + r.id + '"]'); const nu = itemFor(r); if (old) old.replaceWith(nu); apply(); };
+  const apply = () => {
+    F.gq = q.value; const t = norm(q.value); let n = 0;
+    rows.forEach(r => {
+      const it = list.querySelector('[data-rid="' + r.id + '"]'); if (!it) return;
+      const okS = !F.gp || (F.gp === "ATT" ? (!r.presence || r.presence === "ATT") : r.presence === F.gp), okQ = !t || it.dataset.q.includes(t), okF = flagDefs.every(([k, , , f]) => !F.gflags[k] || f(r));
+      it.hidden = !(okS && okQ && okF); if (!it.hidden) n++;
+    });
+    empty.hidden = n > 0; count.textContent = n === rows.length ? "" : n + " / " + rows.length;
+  };
+  const count = el("small", { class: "gl-count" }), empty = el("p", { class: "empty", hidden: true, text: "Aucun invité avec ces critères." });
+  rows.forEach(r => list.append(itemFor(r)));
+  q.addEventListener("input", apply);
+  paintFilters(); wrap.append(tools, addBox, count, list, empty); apply();
+  if (!rows.length) wrap.append(el("div", { class: "empty-ico" }, icon("Agneau couché", 44)), el("p", { class: "empty", text: "Aucun invité. Ajoutez le premier avec ＋." }));
+  return wrap;
+}
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
@@ -1553,6 +1618,7 @@ async function renderOrgInner(key) {
   const decoS = key === "budget" ? await decoStats() : key === "deco" ? { env: await getDecoBudget() } : null; if (tok !== orgTok) return;
   let sumBox;
   if (key.startsWith("trip_")) { const th = await tripHeader(key, tripAll); if (tok !== orgTok) return; clearHost(); host.append(th.head); sumBox = th.sum; host.append(sumBox); }
+  else if (key === "guests") { clearHost(); host.append(guestsView(rows)); return; }
   else { sumBox = orgSummary(key, rows, decoS); clearHost(); if (planCtx) host.append(planTabs(planCtx)); host.append(sumBox); }
   if (rmCtx) host.append(roadmapPanel(rmCtx));
   if (key === "trip_help") { host.append(tripHelpPanel()); return; }
@@ -1676,7 +1742,6 @@ async function renderOrgInner(key) {
   if (sheetForm) host.append(sheetForm);
   if (key === "timeline" && rows.length) host.append(timelinePanel(rows, tlGames));
   if (key === "games" && rows.length) host.append(gamesBoard(rows));
-  if (key === "guests") host.append(invitePanel(rows));
 
   if (key === "seating" && rows.length) { const sp = await seatPlan(rows); if (tok !== orgTok) return; host.append(sp); }
 
