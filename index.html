@@ -259,6 +259,9 @@ body.editing [data-ed].ed-active{outline:2px solid var(--olive);background:#fffd
 [data-ed]{white-space:pre-line}
 body.editing [data-ed]{white-space:pre-wrap;outline:1.5px dashed var(--olive-soft);outline-offset:3px;border-radius:3px;cursor:text}
 body.editing [data-ed]:focus{outline:2px solid var(--olive);background:#fffdf3}
+[data-ed][data-empty]{display:none!important}
+body.editing [data-ed][data-empty]{display:inline-block!important;min-width:9em;min-height:1.3em;vertical-align:top}
+body.editing [data-ed][data-empty]::before{content:"(texte supprimé, cliquez pour réécrire)";opacity:.5;font-style:italic;font-size:.85em}
 
 /* Espace mariés étendu : navigation, aujourd'hui, organisation, photos, prière */
 .admin-bar2{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 16px}
@@ -1423,10 +1426,10 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
 <button class="btn" id="edit-fab" type="button" hidden>&#9998; Modifier les textes</button>
 <div id="edit-bar" role="region" aria-label="Éditeur de texte" hidden>
   <div class="ed-row">
-    <span id="ed-target" class="ed-target">Cliquez sur un texte pour le modifier. Sélectionnez un mot pour ne changer que lui (Entrée = nouvelle ligne)</span>
+    <span id="ed-target" class="ed-target">Cliquez sur un texte pour le modifier</span>
     <span id="ed-status" class="ed-status" role="status"></span>
     <span class="ed-spacer"></span>
-    <button class="btn small" id="edit-reset" type="button">Rétablir</button>
+    <button class="btn small" id="edit-reset" type="button" title="Revenir au texte d'origine">↺ Rétablir ce texte</button>
     <button class="btn small solid" id="edit-done" type="button">Terminer</button>
   </div>
   <fieldset class="ed-tools" id="ed-tools" disabled>
@@ -2130,6 +2133,7 @@ const TEXT_SEL = "h1,h2,h3,p,summary,small,em,b,li,legend,.when span,.lg-n";
 const TEXT_SKIP = ".tabs,#songs,.foot,#rsvp-form,#rsvp-store,.pk,.palette,.msg,.btn";
 const CE = (() => { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
 let texts = {}, editing = false, editorAllowed = false, lastEd = null;
+const EMPTY = "\u2205";   // valeur enregistrée quand les mariés suppriment complètement un texte
 const hashKey = t => { let h = 5381; for (const c of t) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return "t" + h.toString(36); };
 const wsOf = t => [(t.match(/^\s*/) || [""])[0], (t.match(/\s*$/) || [""])[0]];
 
@@ -2214,7 +2218,7 @@ function prepareTexts(root = $("#public")){
     if (n.closest(TEXT_SKIP) || !isLeaf(n)) return;
     const raw = n.textContent, txt = raw.trim().replace(/\s+/g, " "); if (!txt) return;
     if (!n.dataset.orig) { n.dataset.orig = txt; n.dataset.key = hashKey(txt); n.dataset.ed = "1"; [n.dataset.pre, n.dataset.post] = wsOf(raw).map(x => x.replace(/\s+/g, " ")); }
-    if (n !== document.activeElement) { const v0 = texts[n.dataset.key], v = (v0 != null && !/https?:\/\//i.test(v0)) ? v0 : null; const val = v != null ? v : n.dataset.orig; n.textContent = n.dataset.pre + val + n.dataset.post; renderMarks(n, val); }
+    if (n !== document.activeElement) { const v0 = texts[n.dataset.key], v = (v0 != null && !/https?:\/\//i.test(v0)) ? v0 : null; const val = v === EMPTY ? "" : (v != null ? v : n.dataset.orig); n.textContent = n.dataset.pre + val + n.dataset.post; n.toggleAttribute("data-empty", v === EMPTY); renderMarks(n, val); }
     applyStyle(n, getStyle(n.dataset.key));
     if (editing) n.setAttribute("contenteditable", CE);
   });
@@ -2231,17 +2235,16 @@ function setEditing(on){
 /* Texte réellement saisi (sans les majuscules ou autres effets d'affichage du CSS) */
 function domText(n){ let t = ""; n.childNodes.forEach(c => { if (c.nodeType === 3) t += c.data; else if (c.nodeName === "BR") t += "\n"; else if (/^(DIV|P)$/.test(c.nodeName)) { if (t && !t.endsWith("\n")) t += "\n"; t += domText(c); } else t += domText(c); }); return t; }
 async function saveText(n){
-  const key = n.dataset.key, cur = texts[key] != null ? texts[key] : n.dataset.orig;
+  const key = n.dataset.key, cur = texts[key] != null ? (texts[key] === EMPTY ? "" : texts[key]) : n.dataset.orig;
   // espaces multiples réduits, mais les retours à la ligne saisis sont conservés
   const v = domText(n).replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const marks = collectMarks(n), mj = marks.length ? JSON.stringify(marks) : "", markChanged = mj !== (texts["m_" + key] || "");
-  const show = val => { n.textContent = n.dataset.pre + val + n.dataset.post; renderMarks(n, val); };
+  const show = val => { n.textContent = n.dataset.pre + val + n.dataset.post; n.toggleAttribute("data-empty", !val); renderMarks(n, val); };
   if (v === cur && !markChanged) { if (n.textContent !== n.dataset.pre + cur + n.dataset.post) show(cur); return; }
   if (/https?:\/\//i.test(v)) { show(cur); showToast("Les liens ne peuvent pas être collés dans un texte. Le texte d'origine est conservé."); setStatus(false, "Lien refusé dans le texte"); return; }
-  if (!v) { show(cur); showToast("Un texte ne peut pas être vide. Utilisez « Rétablir ce texte » pour revenir à l'original."); return; }
   try {
-    if (v !== cur) { if (v === n.dataset.orig) { await store.deleteText(key); delete texts[key]; } else { await store.setText(key, v); texts[key] = v; } }
-    if (markChanged) { if (mj) { await store.setText("m_" + key, mj); texts["m_" + key] = mj; } else { await store.deleteText("m_" + key); delete texts["m_" + key]; } }
+    if (v !== cur) { if (v === n.dataset.orig) { await store.deleteText(key); delete texts[key]; } else { const sv = v || EMPTY; await store.setText(key, sv); texts[key] = sv; } }
+    if (markChanged && v) { if (mj) { await store.setText("m_" + key, mj); texts["m_" + key] = mj; } else { await store.deleteText("m_" + key); delete texts["m_" + key]; } }
     show(v); prepareTexts(); showToast("Enregistré"); setStatus(true, "Texte enregistré à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
   } catch (e) { show(cur); const why = explainErr(e); showToast("Non enregistré : " + why); setStatus(false, "Non enregistré : " + why); }
 }
@@ -2415,6 +2418,7 @@ async function runDiag(){
 
 function bindEditor(){
   document.addEventListener("focusout", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (editing && n) saveText(n); });
+  document.addEventListener("input", ev => { const n = ev.target.closest && ev.target.closest("[data-ed][data-empty]"); if (editing && n && domText(n).trim()) n.removeAttribute("data-empty"); });
   document.addEventListener("focusin", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (editing && n) setTarget(n); });
   // Espace et Entrée : sur un titre de question (balise <summary>) le navigateur les détourne pour ouvrir/fermer la réponse.
   // On les gère nous-mêmes pour que l'espace et le retour à la ligne soient bien saisis.
@@ -2437,7 +2441,7 @@ function bindEditor(){
       await store.deleteText(k); delete texts[k];
       if (texts["s_" + k] != null) { await store.deleteText("s_" + k); delete texts["s_" + k]; }
       if (texts["m_" + k] != null) { await store.deleteText("m_" + k); delete texts["m_" + k]; }
-      wordSel = null; lastEd.dataset.orig && (lastEd.textContent = lastEd.dataset.pre + lastEd.dataset.orig + lastEd.dataset.post);
+      wordSel = null; lastEd.dataset.orig && (lastEd.textContent = lastEd.dataset.pre + lastEd.dataset.orig + lastEd.dataset.post); lastEd.removeAttribute("data-empty");
       applyStyle(lastEd, {}); prepareTexts(); setTarget(lastEd); showToast("Texte et mise en forme d'origine rétablis.");
     }
     catch (e) { setStatus(false, "Non rétabli : " + explainErr(e)); showToast("Le rétablissement a échoué."); }
