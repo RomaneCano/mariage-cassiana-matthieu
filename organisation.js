@@ -317,14 +317,10 @@ function gRecord(op) {
   gUndoRefresh();
 }
 function gUndoRefresh() {
-  if (!gUndo.btn) {
-    gUndo.btn = el("button", { type: "button", class: "undo-fab", hidden: true, "aria-label": "Annuler la dernière modification", text: "↶", onclick: () => gUndoRun() });
-    document.body.append(gUndo.btn);
-  }
   const org = document.querySelector("#org-body"), k = orgState.key, visible = !!org && !org.closest("[hidden]") && k !== "notes";
   const n = k === "seating" ? seatHist.undo.length : (gUndo.stacks[k] || []).length;
   const ttl = n ? "Annuler la dernière modification (Ctrl+Z) · " + n + " possible" + (n > 1 ? "s" : "") : "Rien à annuler pour l'instant";
-  for (const b of [gUndo.btn, gUndo.top]) if (b && b.isConnected) { b.hidden = !visible; b.disabled = !n; b.title = ttl; }
+  for (const b of [gUndo.top]) if (b && b.isConnected) { b.hidden = !visible; b.disabled = !n; b.title = ttl; }
 }
 setInterval(gUndoRefresh, 700);
 async function gUndoRun() {
@@ -391,7 +387,7 @@ async function purgeAbsentSeated() {
   }
   return removed;
 }
-const orgState = { key: "tasks", filter: { status: "todo", cat: "", gp: "", gq: "", gsort: "list", envoi: "" } };
+const orgState = { key: "guests", filter: { status: "todo", cat: "", gp: "", gq: "", gsort: "list", envoi: "" } };
 
 function sortRows(key, rows) {
   const by = (f) => rows.slice().sort(f);
@@ -1505,6 +1501,7 @@ async function renderOrgInner(key) {
   const tok = ++orgTok;
   orgState.key = key;
   document.querySelectorAll("[data-org]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.org === (key.startsWith("trip_") ? "trip" : key))));
+  syncSide();
   const host = $("#org-body");
   let cleared = false; const clearHost = () => { if (!cleared) { cleared = true; host.dataset.key = key; host.replaceChildren(); } };   // l'ancien contenu reste affiché jusqu'à ce que le nouveau soit prêt : plus de page blanche entre deux rafraîchissements
   if (key === "notes") { clearHost(); return renderNotes(host, () => tok === orgTok); }
@@ -2165,6 +2162,7 @@ function showMain(k) {
   MAINS.forEach(m => { const s = document.querySelector('[data-main-sec="' + m + '"]'); if (s) s.hidden = m !== k; });
   document.querySelectorAll("[data-main]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.main === k)));
   try { sessionStorage.setItem("mariage:main", k); } catch {}
+  syncSide();
   if (k === "today") renderToday();
   if (k === "org") renderOrg(orgState.key);
   if (k === "photos") renderPhotoAdmin();
@@ -2176,42 +2174,62 @@ function buildAdminShell() {
   panel.querySelector(".admin-top").remove();
   const site = el("section", { "data-main-sec": "site", hidden: true });
   site.append(editCard, ...rest);
-  const nav = el("div", { class: "admin-main", role: "group", "aria-label": "Espaces" },
-    ...[["today", "Aujourd'hui"], ["site", "Le site"], ["org", "Organisation"], ["photos", "Photos"], ["pray", "Prière"]].map(([k, l]) => el("button", { type: "button", "data-main": k, "aria-pressed": "false", text: l, onclick: () => showMain(k) })));
-  const sortBtn = el("button", { type: "button", class: "link", id: "tab-sort", "aria-pressed": "false", title: "Changer l'ordre des onglets", text: "⇄ Réorganiser les onglets", onclick: () => { const on = !document.body.classList.contains("sorting"); document.body.classList.toggle("sorting", on); sortBtn.setAttribute("aria-pressed", String(on)); sortBtn.textContent = on ? "✓ Terminer" : "⇄ Réorganiser les onglets"; sortHint.hidden = !on; } });
-  const sortHint = el("p", { class: "hint sort-hint", hidden: true, text: "Glissez un onglet à sa nouvelle place, ou utilisez ‹ › sur chaque onglet. L'ordre est enregistré." });
-  const top = el("div", { class: "admin-bar2" }, nav, el("div", { class: "admin-bar-right" }, BUILD_LABEL ? el("small", { class: "build-label", title: "Si ce numéro ne change pas après une mise à jour, faites Ctrl+F5 pour recharger la page", text: BUILD_LABEL }) : "", makePrintMenu(), (gUndo.top = el("button", { type: "button", class: "btn small undo-top", hidden: true, "aria-label": "Annuler la dernière modification", text: "↶ Annuler", onclick: () => gUndoRun() })), sortBtn, logout));
+  const MAIN_DEF = [["today", "Aujourd'hui"], ["org", "Organisation"], ["site", "Le site"], ["photos", "Photos"], ["pray", "Prière"]];
+  const mainBtn = ([k, l]) => el("button", { type: "button", class: "side-main", "data-main": k, "aria-pressed": "false", text: l, onclick: () => showMain(k) });
+  const siteTabs = rest.find(n => n.classList && n.classList.contains("admin-tabs")); if (siteTabs) siteTabs.remove();
+  const siteRest = rest.filter(n => n !== siteTabs);
+  site.append(editCard, ...siteRest.filter(n => n !== editCard));
+  const ORG_TABS = [["guests", "Invités"], ["seating", "Plan de tables"], ["budget", "Budget"], ["deco", "Décoration et papeterie"], ["tasks", "Tâches"], ["timeline", "Jour J"], ["games", "Jeux"], ["notes", "Journal"], ["trip", "Voyage de noces"], ["after", "Après le mariage"]];
+  const orgTabs = el("div", { class: "admin-tabs", role: "group", "aria-label": "Organisation" }, ...ORG_TABS.map(([k, l]) => el("button", { type: "button", "data-org": k, "aria-pressed": "false", class: SIDE_EXTRA.includes(k) ? "org-extra" : "", text: l, onclick: () => renderOrg(k) })));
+  const moreBtn = el("button", { type: "button", class: "side-more", id: "side-more", text: "⋯", title: "Voyage de noces, Après le mariage", "aria-label": "Autres onglets", onclick: () => { orgState.more = !orgState.more; syncSide(); } });
+  const group = (k, ...subs) => el("div", { class: "side-group", "data-g": k }, mainBtn(MAIN_DEF.find(x => x[0] === k)), ...subs);
+  const nav = el("nav", { class: "side-nav", "aria-label": "Espaces" }, group("today"), group("org", el("div", { class: "side-sub" }, orgTabs, moreBtn)), group("site", el("div", { class: "side-sub" }, siteTabs || "")), group("photos"), group("pray"));
+  const sortBtn = el("button", { type: "button", class: "ibtn", id: "tab-sort", "aria-pressed": "false", title: "Réorganiser les onglets", "aria-label": "Réorganiser les onglets", text: "↕", onclick: () => { const on = !document.body.classList.contains("sorting"); document.body.classList.toggle("sorting", on); sortBtn.setAttribute("aria-pressed", String(on)); sortBtn.title = on ? "Terminer la réorganisation" : "Réorganiser les onglets"; sortBtn.textContent = on ? "✓" : "↕"; if (on) syncSide(true); } });
+  logout.className = "ibtn"; logout.textContent = "🚪"; logout.title = "Se déconnecter"; logout.setAttribute("aria-label", "Se déconnecter");
+  gUndo.top = el("button", { type: "button", class: "ibtn undo-top", hidden: true, "aria-label": "Annuler la dernière modification", text: "↶", onclick: () => gUndoRun() });
+  const tools = el("div", { class: "side-tools" }, makePrintMenu(), gUndo.top, sortBtn, logout, BUILD_LABEL ? el("small", { class: "build-label", title: "Si ce numéro ne change pas après une mise à jour, faites Ctrl+F5", text: BUILD_LABEL.replace(/^Version du /, "v. ") }) : "");
   const today = el("section", { "data-main-sec": "today" }, el("div", { id: "today-body" }));
-  const org = el("section", { "data-main-sec": "org", hidden: true },
-    el("div", { class: "admin-tabs", role: "group", "aria-label": "Organisation" },
-      ...[["tasks", "Tâches"], ["guests", "Invités"], ["budget", "Budget"], ["deco", "Décoration et papeterie"], ["games", "Jeux"], ["seating", "Plan de tables"], ["timeline", "Jour J"], ["trip", "Voyage de noces"], ["after", "Après le mariage"], ["notes", "Journal"]].map(([k, l]) => el("button", { type: "button", "data-org": k, "aria-pressed": "false", text: l, onclick: () => renderOrg(k) }))),
-    el("div", { id: "org-body" }));
+  const org = el("section", { "data-main-sec": "org", hidden: true }, el("div", { id: "org-body" }));
   const photos = el("section", { "data-main-sec": "photos", hidden: true }, titled("h3", "cat", "Rameau d'olivier", "Photos du mariage", 28), el("div", { id: "photos-admin" }));
   const pray = el("section", { "data-main-sec": "pray", hidden: true }, titled("h3", "cat", "Calice", "Prière du jour", 28), el("div", { id: "pray-body" }));
   const ICO = { today: "Soleil", site: "Croix", org: "Agneau", photos: "Rameau d'olivier", pray: "Calice" };
-  nav.querySelectorAll("[data-main]").forEach(b => b.prepend(icon(ICO[b.dataset.main], 24)));
+  nav.querySelectorAll("[data-main]").forEach(b => b.prepend(icon(ICO[b.dataset.main], 20)));
   const OICO = { after: "Alliances", trip: "Soleil", tasks: "Bougie", budget: "Épi de blé", deco: "Bougie", games: "Cartes", guests: "Alliances", seating: "Agneau couché", timeline: "Croix", notes: "Rameau d'olivier" };
-  org.querySelectorAll("[data-org]").forEach(b => b.prepend(icon(OICO[b.dataset.org], 22)));
+  org.querySelectorAll("[data-org]").forEach(b => b.prepend(icon(OICO[b.dataset.org], 18)));
+  orgTabs.querySelectorAll("[data-org]").forEach(b => b.prepend(icon(OICO[b.dataset.org], 18)));
   const SICO = { al: "Épi de blé", so: "Musique", fq: "Bougie", gi: "Poisson" };
-  site.querySelectorAll("[data-tab]").forEach(b => { if (SICO[b.dataset.tab]) b.prepend(icon(SICO[b.dataset.tab], 22)); });
-  panel.replaceChildren(el("div", { class: "admin-orn" }, iconRow(["Croix"], 34)), top, sortHint, today, site, org, photos, pray);
+  site.querySelectorAll("[data-tab]").forEach(b => { if (SICO[b.dataset.tab]) b.prepend(icon(SICO[b.dataset.tab], 18)); });
+  if (siteTabs) siteTabs.querySelectorAll("[data-tab]").forEach(b => { if (SICO[b.dataset.tab]) b.prepend(icon(SICO[b.dataset.tab], 18)); });
+  const side = el("aside", { class: "admin-side" }, nav, tools);
+  panel.replaceChildren(el("div", { class: "admin-layout" }, side, el("div", { class: "admin-work" }, today, site, org, photos, pray)));
   setupTabSorting(panel);
+  syncSide();
+}
+const SIDE_EXTRA = ["trip", "after"];
+/* Barre latérale : seuls les onglets du groupe affiché sont visibles ; Voyage de noces et Après le mariage restent rangés derrière « ⋯ » */
+function syncSide(forceMore) {
+  const cur = (() => { try { return sessionStorage.getItem("mariage:main") || "today"; } catch { return "today"; } })();
+  document.querySelectorAll(".side-group").forEach(g => g.classList.toggle("open", g.dataset.g === cur));
+  const key = orgState.key || "", activeExtra = SIDE_EXTRA.includes(key) || key.startsWith("trip_");
+  if (forceMore) orgState.more = true;
+  document.querySelectorAll(".org-extra").forEach(b => { b.hidden = !(orgState.more || (activeExtra && cur === "org")); });
+  const m = document.getElementById("side-more"); if (m) { m.setAttribute("aria-expanded", String(!!orgState.more)); m.textContent = orgState.more ? "▴" : "⋯"; }
 }
 
 /* --- Onglets déplaçables (glisser-déposer ou flèches), ordre enregistré --- */
-const TAB_GROUPS = [["main", ".admin-main", "data-main"], ["org", '[data-main-sec="org"] .admin-tabs', "data-org"], ["site", '[data-main-sec="site"] .admin-tabs', "data-tab"]];
+const TAB_GROUPS = [["org", '.admin-side .admin-tabs[aria-label="Organisation"]', "data-org"], ["site", '.admin-side .admin-tabs[aria-label="Catégories"]', "data-tab"]];
 function readTabOrder(panel) { const o = {}; TAB_GROUPS.forEach(([g, sel, attr]) => { const box = panel.querySelector(sel); if (box) o[g] = [...box.children].map(b => b.getAttribute(attr)); }); return o; }
 let tabSaveTimer = null;
 function saveTabOrder(panel) {
   const json = JSON.stringify(readTabOrder(panel));
-  try { localStorage.setItem("mariage:tab-order", json); } catch {}
+  try { localStorage.setItem("mariage:tab-order-v2", json); } catch {}
   clearTimeout(tabSaveTimer);
-  tabSaveTimer = setTimeout(async () => { try { await store.setSetting("admin_tab_order", json); showToast("Ordre des onglets enregistré"); } catch {} }, 500);
+  tabSaveTimer = setTimeout(async () => { try { await store.setSetting("admin_tab_order_v2", json); showToast("Ordre des onglets enregistré"); } catch {} }, 500);
 }
 async function setupTabSorting(panel) {
   // 1) applique l'ordre enregistré
   let saved = null;
-  try { saved = JSON.parse((await store.getSetting("admin_tab_order")) || localStorage.getItem("mariage:tab-order") || "null"); } catch {}
+  try { saved = JSON.parse((await store.getSetting("admin_tab_order_v2")) || localStorage.getItem("mariage:tab-order-v2") || "null"); } catch {}
   TAB_GROUPS.forEach(([g, sel, attr]) => {
     const box = panel.querySelector(sel); if (!box) return;
     if (saved && Array.isArray(saved[g])) { const rank = k => { const i = saved[g].indexOf(k); return i < 0 ? 999 : i; }; box.append(...[...box.children].map((b, i) => [b, i]).sort((a, c) => rank(a[0].getAttribute(attr)) - rank(c[0].getAttribute(attr)) || a[1] - c[1]).map(a => a[0])); }
@@ -2222,14 +2240,14 @@ async function setupTabSorting(panel) {
     let drag = null; const clear = () => box.querySelectorAll(".drop-before,.drop-after").forEach(x => x.classList.remove("drop-before", "drop-after"));
     [...box.children].forEach(b => {
       b.draggable = true;
-      [["‹", -1, "Déplacer à gauche"], ["›", 1, "Déplacer à droite"]].forEach(([t, d, lab]) => b.append(el("span", { class: "mv", role: "button", tabindex: "0", "aria-label": lab, text: t, onclick: e => {
+      [["▲", -1, "Monter"], ["▼", 1, "Descendre"]].forEach(([t, d, lab]) => b.append(el("span", { class: "mv", role: "button", tabindex: "0", "aria-label": lab, text: t, onclick: e => {
         e.preventDefault(); e.stopPropagation();
         if (d < 0 && b.previousElementSibling) box.insertBefore(b, b.previousElementSibling); else if (d > 0 && b.nextElementSibling) box.insertBefore(b.nextElementSibling, b);
         saveTabOrder(panel);
       } })));
       b.addEventListener("dragstart", e => { drag = b; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", b.getAttribute(attr) || ""); b.classList.add("dragging"); });
       b.addEventListener("dragend", () => { b.classList.remove("dragging"); clear(); drag = null; });
-      b.addEventListener("dragover", e => { if (!drag || drag === b) return; e.preventDefault(); const r = b.getBoundingClientRect(), before = e.clientX < r.left + r.width / 2; clear(); b.classList.add(before ? "drop-before" : "drop-after"); });
+      b.addEventListener("dragover", e => { if (!drag || drag === b) return; e.preventDefault(); const r = b.getBoundingClientRect(), before = e.clientY < r.top + r.height / 2; clear(); b.classList.add(before ? "drop-before" : "drop-after"); });
       b.addEventListener("drop", e => { e.preventDefault(); if (!drag || drag === b) return; const before = b.classList.contains("drop-before"); clear(); box.insertBefore(drag, before ? b : b.nextSibling); saveTabOrder(panel); });
     });
   });

@@ -671,6 +671,41 @@ details.org-card>summary{position:relative}details.org-card>summary>.sel-box{pos
 .rm-panel .hint{margin:0;font-size:.82rem}.rm-grid,.rm-meta{gap:8px}.rm-grid label,.rm-meta label{font-size:.76rem}
 .rm-guests{max-height:170px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));padding:6px 8px}.rm-g{font-size:.82rem;line-height:1.2}.rm-g span{overflow-wrap:anywhere}
 .rm-gtools input{min-height:34px!important}.rm-chk span{font-size:.82rem}.rm-stats .sum-chip{padding:6px 12px}.rm-stats .sum-chip b{font-size:1.1rem}
+/* Espace des mariés : barre latérale (un seul groupe d'onglets ouvert à la fois) */
+.admin-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
+.admin-side{position:sticky;top:68px;display:grid;gap:14px;align-content:start;max-height:calc(100vh - 80px);overflow:auto}
+.side-nav{display:grid;gap:4px}.side-group{display:grid;gap:2px}
+.side-main{display:flex;align-items:center;gap:9px;width:100%;text-align:left;min-height:40px;padding:8px 12px;border-radius:12px;border:0;background:transparent;color:var(--olive);font:inherit;font-size:.95rem;cursor:pointer}
+.side-main:hover{background:var(--paper-2)}.side-main[aria-pressed="true"]{background:var(--olive);color:var(--paper)}
+.side-main .ico{color:currentColor;flex:none}.side-main .ico .ln{stroke-width:3.2}
+.side-group:not(.open) .side-sub{display:none}
+.side-sub{display:grid;gap:1px;margin:2px 0 8px 14px;padding-left:8px;border-left:2px solid var(--olive-soft)}
+.admin-side .admin-tabs{display:grid;gap:1px;margin:0;border:0;padding:0}
+.admin-side .admin-tabs button{display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-start;text-align:left;min-height:34px;padding:5px 10px;border:0;border-radius:8px;background:transparent;color:var(--olive);font:inherit;font-size:.88rem;white-space:normal;flex:none;cursor:pointer;box-shadow:none}
+.admin-side .admin-tabs button:hover{background:var(--paper-2)}
+.admin-side .admin-tabs button[aria-pressed="true"]{background:var(--paper-2);font-weight:700;box-shadow:inset 3px 0 0 var(--olive)}
+.admin-side .admin-tabs button .ico{flex:none;opacity:.8}.admin-side .admin-tabs button .ico .ln{stroke-width:3}
+.admin-side .admin-tabs button[hidden]{display:none}
+.side-more{justify-self:start;border:0;background:transparent;color:var(--olive);font-size:1.1rem;line-height:1;padding:2px 12px;cursor:pointer;opacity:.7}.side-more:hover{opacity:1}
+.side-tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
+.ibtn{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--olive-soft);background:var(--paper);color:var(--olive);display:inline-grid;place-items:center;font-size:1rem;line-height:1;cursor:pointer;opacity:.85;text-decoration:none}
+.ibtn:hover:not(:disabled){opacity:1;background:var(--paper-2)}.ibtn:disabled{opacity:.3;cursor:default}.ibtn[aria-pressed="true"]{background:var(--olive);color:var(--paper)}.ibtn[hidden]{display:none}
+.side-tools .print-btn{width:32px;height:32px}.side-tools .build-label{flex-basis:100%;margin-top:2px}
+.admin-work{min-width:0}
+#panel-connexion:has(#admin-panel:not([hidden])) > h2,#panel-connexion:has(#admin-panel:not([hidden])) > .rule{display:none}
+#panel-connexion:has(#admin-panel:not([hidden])){padding-top:12px}
+@media(max-width:899px){
+  .admin-layout{grid-template-columns:1fr;gap:10px}.admin-side{position:static;max-height:none;overflow:visible;gap:8px}
+  .side-nav{display:flex;flex-wrap:wrap;gap:6px}.side-group{display:contents}
+  .side-main{width:auto;min-height:38px;padding:6px 12px;border:1.5px solid var(--olive);border-radius:999px;font-size:.88rem}
+  .side-sub{order:10;flex-basis:100%;margin:2px 0 0;padding:6px 0 0;border:0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px;width:100%}
+  .side-group:not(.open) .side-sub{display:none}
+  .admin-side .admin-tabs{display:flex;flex-wrap:wrap;gap:4px}.admin-side .admin-tabs button{width:auto;border:1px solid var(--olive-soft);border-radius:999px;min-height:36px}
+  .side-tools{border:0;padding:0;justify-content:flex-end}
+}
+body.sorting .admin-side .admin-tabs button{outline:1.5px dashed var(--olive-soft);outline-offset:1px}
+.admin-side .admin-tabs button .mv{margin-left:auto}
+@media print{.admin-side{display:none!important}.admin-layout{display:block}}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -1297,7 +1332,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
 <div id="admin-panel" hidden>
       <div class="admin-top">
         <div class="edit-card">
-          <div><b>Modifier le site</b><span>Changez n'importe quel texte directement sur la page.</span></div>
+          <div><b>Modifier le site</b></div>
           <button class="btn solid" id="goto-edit" type="button">&#9998; Modifier les textes</button>
         </div>
         <button class="link" id="logout" type="button">Se déconnecter</button>
@@ -2479,7 +2514,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611291735"></script>
+<script src="organisation.js?v=202611292308"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
