@@ -1351,8 +1351,7 @@ async function rmCopySteps(src, toId, dropMairie) {
   return keep.length;
 }
 const RM_ICO = { "Préparatifs": ["ui", "soleil"], "Photos": ["ui", "photo"], "Cérémonie": ["ui", "alliances"], "Trajet": ["ui", "avion"], "Cocktail": ["ui", "vase"], "Repas": ["ui", "table"], "Discours": ["ui", "carnet"], "Jeu / animation": ["ui", "de"], "Danse": ["ui", "musique"], "Logistique": ["ui", "liste"], "Autre": ["ui", "idee"] };
-function rmPrint(rm, steps, who) {
-  const old = document.getElementById("rm-print"); if (old) old.remove();
+function rmPoster(rm, steps, who) {
   const ic = (kind, size) => uic((RM_ICO[kind] || RM_ICO.Autre)[1], size || 26);
   const list = el("ol", { class: "rmp-tl" }, ...steps.map(r => { const c = KIND_COL[r.kind] || KIND_COL.Autre; return el("li", { style: "--c:" + c },
     el("span", { class: "rmp-dot" }, ic(r.kind, 22)),
@@ -1360,12 +1359,16 @@ function rmPrint(rm, steps, who) {
       el("div", { class: "rmp-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("span", { text: "→ " + rmHm(r.end_time) }) : ""),
       el("div", { class: "rmp-main" }, el("b", { class: "rmp-t", text: r.title }), r.kind ? el("span", { class: "rmp-k", text: r.kind }) : "",
         r.place ? el("div", { class: "rmp-p" }, uic("lieu", 13), " " + r.place) : "", gamesOf(r).length ? el("div", { class: "rmp-p" }, uic("de", 13), " " + gamesOf(r).join(" · ")) : "", r.notes ? el("div", { class: "rmp-n", text: r.notes }) : ""))); }));
-  const box = el("div", { id: "rm-print" },
+  return el("div", { class: "rmposter" },
     el("div", { class: "rmp-head" }, el("p", { class: "rmp-kick", text: "Notre mariage" }), el("h1", { text: "Cassiana & Matthieu" }), el("p", { class: "rmp-date", text: "Samedi 9 octobre 2027" }), el("div", { class: "rmp-orn" }, uic("alliances", 34))),
     el("p", { class: "rmp-for", text: who ? "Feuille de route de " + who : rm.name }),
     rm.message ? el("p", { class: "rmp-msg", text: rm.message }) : "",
     steps.length ? list : el("p", { text: "Aucune étape pour l'instant." }),
     el("p", { class: "rmp-end", text: "Nous avons hâte de partager cette belle journée avec vous !" }));
+}
+function rmPrint(rm, steps, who) {
+  const old = document.getElementById("rm-print"); if (old) old.remove();
+  const box = rmPoster(rm, steps, who); box.id = "rm-print";
   document.body.append(box); document.body.classList.add("print-rm");
   const done = () => { document.body.classList.remove("print-rm"); box.remove(); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done); setTimeout(() => window.print(), 60);
@@ -1395,7 +1398,8 @@ function roadmapPanel(ctx) {
   const tabs = el("div", { class: "plan-tabs rm-tabs", role: "tablist", "aria-label": "Feuilles de route" }, tabBtn(null, "Déroulé général"), ...profs.map(r => tabBtn(r.id, r.name, r)), ...gsheets.map(r => tabBtn(r.id, nm(r), r)),
     el("button", { type: "button", class: "plan-tab plan-add", title: "Nouvelle feuille de route", "aria-label": "Nouvelle feuille de route", onclick: () => openCreate({}) }, uic("plus", 16)));
   const listBtn = list.length ? el("button", { type: "button", class: "ibtn" + (orgState.rmList ? " on" : ""), title: "Vue d'ensemble : avancement et envoi de toutes les feuilles", "aria-label": "Vue d'ensemble des feuilles de route", onclick: () => { orgState.rmList = !orgState.rmList; if (orgState.rmList) orgState.rmId = null; renderOrg("timeline"); } }, uic("liste", 18)) : "";
-  wrap.append(el("div", { class: "rm-bar" }, tabs, listBtn));
+  const posterBtn = el("button", { type: "button", class: "ibtn" + (orgState.rmPoster ? " on" : ""), title: orgState.rmPoster ? "Revenir à la liste des étapes" : "Voir en affiche (aperçu visuel, comme sur papier)", "aria-label": "Aperçu en affiche", onclick: () => { orgState.rmPoster = !orgState.rmPoster; renderOrg("timeline"); } }, uic("photo", 18));
+  wrap.append(el("div", { class: "rm-bar" }, tabs, posterBtn, listBtn));
 
   // création
   if (orgState.rmCreate) {
@@ -2119,6 +2123,11 @@ async function renderOrgInner(key) {
     return;
   }
   if (key === "tasks" && orgState.taskView === "cal") { host.append(tasksCalendar(rows.filter(r => (orgState.filter.status === "all" || (orgState.filter.status.startsWith("s:") ? statusOf(r) === orgState.filter.status.slice(2) : orgState.filter.status === "done" ? r.done : !r.done)) && (!orgState.filter.cat || r.cat === orgState.filter.cat)), M)); return; }
+  if (key === "timeline" && orgState.rmPoster) {   // aperçu en affiche
+    const rmx = rmCtx && rmCtx.rm, g = rmx && rmx.kind === "guest" ? rmCtx.guests.find(x => x.id === rmx.guest_id) : null;
+    host.append(rmPoster(rmx || { name: "Déroulé général", message: "" }, shown, g ? guestDisplay(g) : (rmx ? rmx.name : "")));
+    return;
+  }
   if (key === "timeline" || key === "tasks") { host.append(linesView(lineCfg(key, M, shown))); return; }
   const table = el("table", { class: "org-table" + (key === "guests" ? " guests" : "") });
   table.append(el("thead", {}, el("tr", {}, ...M.fields.map(f => el("th", { text: f.l })), ...(key === "seating" ? [el("th", { text: "Ordre" })] : []), ...(key === "after" ? [el("th", { text: "Ouvrir" })] : []), ...(key === "guests" ? [el("th", { text: "Envoi de l'invitation" })] : []), el("th", {}))));
