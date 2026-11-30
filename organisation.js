@@ -322,13 +322,13 @@ function gRecord(op) {
   gUndoRefresh();
 }
 function gUndoRefresh() {
-  const org = document.querySelector("#org-body"), k = orgState.key, visible = !!org && !org.closest("[hidden]") && k !== "notes";
+  const org = document.querySelector("#org-body"), k = orgState.key, visible = !!org && !org.closest("[hidden]") && org.offsetParent !== null && k !== "notes";
   const n = k === "seating" ? seatHist.undo.length : (gUndo.stacks[k] || []).length;
   const ttl = n ? "Annuler la dernière modification (Ctrl+Z) · " + n + " possible" + (n > 1 ? "s" : "") : "Rien à annuler pour l'instant";
   for (const b of [gUndo.top]) if (b && b.isConnected) { b.hidden = !visible; b.disabled = !n; b.title = ttl; }
   let fab = document.getElementById("org-fab");
   if (!fab) { fab = el("button", { type: "button", id: "org-fab", class: "org-fab", hidden: true, title: "Ajouter", "aria-label": "Ajouter", onclick: () => { if (orgState.fab) orgState.fab(); } }, uic("plus", 26)); document.body.append(fab); }
-  fab.hidden = !(visible && orgState.fab);
+  fab.hidden = !(visible && orgState.fab); if (!visible) { const a = document.querySelector("#org-body details.org-addbox[open]"); if (a) a.open = false; }
 }
 setInterval(gUndoRefresh, 700);
 async function gUndoRun() {
