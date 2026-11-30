@@ -712,7 +712,7 @@ async function seatPlan(rows) {
         if (g[k]) seat.append(avatar(g[k], r.id, false, k)); else seat.append(emptySeat(r, k));
         zone(seat, r.id, k); t.append(seat);
       }
-      zone(t, r.id, null); plan.append(t); tabs.push({ r, t, W, H }); return;
+      t.dataset.tid = r.id; zone(t, r.id, null); plan.append(t); tabs.push({ r, t, W, H }); return;
     }
     const g = rawSeats(r), cap = Number(r.capacity) || 0, n = Math.max(cap, g.length), rect = r.shape === "Rectangulaire", ends = rect ? Math.min(2, n, Math.max(0, Math.round(Number(r.ends) || 0))) : 0,   /* 0 par défaut : aucune place en bout de table */ sidesN = n - ends, perSide = Math.ceil(sidesN / 2), R = Math.max(96, Math.ceil(n * 64 / (2 * Math.PI))), rot = rect ? ((Number(rotMap[r.id]) || 0) % 360 + 360) % 360 : 0, vert = rot % 180 === 90, E = ends ? 140 : 0, W0 = rect ? Math.max(336, perSide * 66 + 84) + E : Math.max(280, 2 * R + 100), H0 = rect ? 232 : Math.max(280, 2 * R + 100), W = vert ? H0 : W0, H = vert ? W0 : H0, count = g.filter(Boolean).length;
     g.filter(Boolean).forEach(x => placed.add(norm(x)));
@@ -735,7 +735,7 @@ async function seatPlan(rows) {
       if (g[i]) seat.append(avatar(g[i], r.id, cap && i >= cap, i)); else seat.append(emptySeat(r, i));
       zone(seat, r.id, i); t.append(seat);
     }
-    zone(t, r.id, null); plan.append(t); tabs.push({ r, t, W, H });
+    t.dataset.tid = r.id; zone(t, r.id, null); plan.append(t); tabs.push({ r, t, W, H });
   });
   // invités ayant répondu « oui » mais pas encore placés
   let names = [];
@@ -796,15 +796,15 @@ async function seatPlan(rows) {
       t.addEventListener("pointermove", move); t.addEventListener("pointerup", up); t.addEventListener("pointercancel", up);
     });
   });
-  const multiBtn = el("button", { type: "button", class: "btn small", text: "Sélection multiple", title: "Cochez plusieurs invités, puis touchez une table ou un « + » pour les placer d'un coup.", onclick: () => { multiMode = !multiMode; sel = null; if (!multiMode) selMany = []; multiBtn.classList.toggle("solid", multiMode); multiBtn.textContent = multiMode ? "✓ Terminer la sélection multiple" : "☑ Sélection multiple"; if (!multiMode) { seatHist.undo.length = 0; seatHist.redo.length = 0; histRefresh(); } refreshMulti(); } });
-  const editBtn = el("button", { type: "button", class: "btn small", text: "Modifier la disposition des tables", title: "Déplacez chaque table librement avec la souris ou le doigt, pour reproduire le plan de la salle. Les invités ne bougent pas pendant ce mode.", onclick: () => {
+  const multiBtn = el("button", { type: "button", class: "ibtn", title: "Sélection multiple : cochez plusieurs invités, puis touchez une table ou un « + » pour les placer d'un coup", "aria-label": "Sélection multiple", onclick: () => { multiMode = !multiMode; sel = null; if (!multiMode) selMany = []; multiBtn.classList.toggle("on", multiMode); multiBtn.title = multiMode ? "Terminer la sélection multiple" : "Sélection multiple : cochez plusieurs invités, puis touchez une table ou un « + » pour les placer d'un coup"; if (!multiMode) { seatHist.undo.length = 0; seatHist.redo.length = 0; histRefresh(); } refreshMulti(); } }, uic("famille", 18));
+  const editBtn = el("button", { type: "button", class: "ibtn", title: "Modifier la disposition des tables : déplacez-les librement pour reproduire le plan de la salle", "aria-label": "Modifier la disposition des tables", onclick: () => {
     editing = !editing; if (editing && !Object.keys(layout).length) { histPush(); layout = autoPos(); saveLayout(); }
-    editBtn.textContent = editing ? "Terminer la disposition" : "Modifier la disposition des tables"; if (!editing) { seatHist.undo.length = 0; seatHist.redo.length = 0; histRefresh(); showToast("Disposition enregistrée"); } editBtn.classList.toggle("solid", editing);
+    editBtn.title = editing ? "Terminer la disposition" : "Modifier la disposition des tables : déplacez-les librement pour reproduire le plan de la salle"; if (!editing) { seatHist.undo.length = 0; seatHist.redo.length = 0; histRefresh(); showToast("Disposition enregistrée"); } editBtn.classList.toggle("on", editing);
     resetBtn.hidden = !editing && !Object.keys(layout).length; hint.textContent = editing ? "Glissez chaque table à l'endroit voulu. Les invités ne se déplacent pas pendant ce mode." : ""; hint.hidden = !editing; applyLayout();
-  } });
-  const resetBtn = el("button", { type: "button", class: "btn small", text: "Remettre en grille", title: "Annule la disposition libre : toutes les tables reviennent se ranger en grille régulière, dans l'ordre de la liste, comme au départ. Les invités restent à leur table et rien n'est supprimé. Vous pouvez revenir en arrière avec « Annuler ».", "aria-label": "Remettre les tables en grille (annule la disposition libre)", hidden: !Object.keys(layout).length, onclick: () => { histPush(); layout = {}; editing = false; editBtn.textContent = "✥ Modifier la disposition des tables"; editBtn.classList.remove("solid"); resetBtn.hidden = true; hint.textContent = ""; hint.hidden = true; applyLayout(); saveLayout(); } });
+  } }, uic("deplacer", 18));
+  const resetBtn = el("button", { type: "button", class: "ibtn", title: "Remettre les tables en grille (annule la disposition libre ; les invités restent à leur table)", "aria-label": "Remettre les tables en grille (annule la disposition libre)", hidden: !Object.keys(layout).length, onclick: () => { histPush(); layout = {}; editing = false; editBtn.title = "Modifier la disposition des tables : déplacez-les librement pour reproduire le plan de la salle"; editBtn.classList.remove("on"); resetBtn.hidden = true; hint.textContent = ""; hint.hidden = true; applyLayout(); saveLayout(); } }, uic("grille", 18));
   applyLayout();
-  wrap.append(titled("h3", "cat", "Agneau couché", "Schéma des tables", 30), el("div", { class: "seat-tools" }, multiBtn, editBtn, resetBtn, tip), hint, multiBar, pool, scroller);
+  wrap.append(el("div", { class: "seat-tools" }, multiBtn, editBtn, resetBtn, tip), hint, multiBar, pool, scroller);
   return wrap;
 }
 
@@ -1570,13 +1570,14 @@ function guestsView(rows) {
 }
 /* --- Listes en lignes (Jour J, Tâches) : lignes synthétiques colorées ; la fiche s'ouvre au clic, le crayon permet de modifier --- */
 function linesView(cfg) {
-  const { M, rows, key } = cfg, list = el("div", { class: "gl-list ln-list" });
+  const { M, rows, key } = cfg, list = el("div", { class: "gl-list ln-list" + (cfg.listClass ? " " + cfg.listClass : "") });
   const upd = async (r, patch) => { try { const p2 = cfg.patch ? cfg.patch(r, patch) : patch; await orgStore.update(M.table, r.id, p2); Object.assign(r, p2); redraw(r); } catch (e) { showToast(orgErr(e)); } };
   const redraw = r => { const old = list.querySelector('[data-rid="' + r.id + '"]'); if (old) old.replaceWith(item(r)); };
   const headOf = (r, open) => {
     const lead = cfg.lead ? cfg.lead(r, upd) : "", pill = cfg.pill ? cfg.pill(r) : null;
     const head = el("div", { class: "gl-head", role: "button", tabindex: "0", "aria-expanded": String(open) }, lead, cfg.title(r), el("div", { class: "gl-badges" }, ...cfg.badges(r)),
       pill ? el("span", { class: "gl-pill", style: pill.color ? "background:" + pill.color : "", text: pill.text }) : "",
+      ...(cfg.actions ? cfg.actions(r) : []),
       el("button", { type: "button", class: "ibtn sm", title: "Modifier", "aria-label": "Modifier", text: "✏️", onclick: e => { e.stopPropagation(); orgOpen.add(r.id); if (guestEdit.has(r.id)) guestEdit.delete(r.id); else guestEdit.add(r.id); redraw(r); } }),
       el("button", { type: "button", class: "ibtn sm", title: "Supprimer", "aria-label": "Supprimer", text: "🗑️", onclick: async e => { e.stopPropagation(); if (!window.confirm("Supprimer « " + (r[cfg.titleKey] || "cette ligne") + " » ?")) return; try { await orgStore.remove(M.table, r.id); orgOpen.delete(r.id); guestEdit.delete(r.id); renderOrg(key); } catch (er) { showToast(orgErr(er)); } } }));
     const toggle = () => { if (orgOpen.has(r.id)) orgOpen.delete(r.id); else orgOpen.add(r.id); redraw(r); };
@@ -1630,6 +1631,34 @@ function lineCfg(key, M, rows) {
     pill: r => ({ text: late(r) ? "En retard" : statusOf(r), color: late(r) ? "#b3402f" : null }),
     quick: (r, upd) => el("div", {}, el("span", { class: "gl-ql", text: "Avancement" }), el("div", { class: "gl-seg" }, ...STATUS_TASK.map(st => el("button", { type: "button", class: "gl-sb" + (statusOf(r) === st ? " on" : ""), style: "--c:" + ({ "À faire": "#8a8a7a", "En cours": "#3d6a97", "En attente de retour": "#c58a1a", "Terminé": "#3f7d3a" }[st]), text: st, onclick: () => upd(r, { status: st }) })))),
     kv: r => [["Échéance", r.due ? frDate(r.due) : ""], ["Qui", r.who], ["Catégorie", r.cat], ["Notes", r.notes]] };
+}
+/* Petite image du produit quand un lien est renseigné (image de la page, via le service d'aperçu Microlink ; masquée si indisponible) */
+function decoThumb(r) {
+  if (!isUrl(r.link)) return "";
+  const direct = /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(r.link);
+  const img = el("img", { class: "dc-thumb", alt: "", loading: "lazy", referrerpolicy: "no-referrer", width: "34", height: "34", src: direct ? r.link : "https://api.microlink.io/?embed=image.url&url=" + encodeURIComponent(r.link) });
+  img.addEventListener("error", () => img.remove());
+  return img;
+}
+/* Tables : une ligne par table avec toutes les infos (forme, remplissage, liste des invités) ; « cible » = la montrer sur le plan */
+async function seatLocate(id) {
+  orgState.seatView = "plan"; await renderOrg("seating");
+  const t = document.querySelector('[data-tid="' + id + '"]'); if (!t) return;
+  t.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 2400);
+}
+function tablesCfg(M, rows) {
+  const cap = r => Number(r.capacity) || 0, hon = r => /honneur/i.test(r.name || ""), used = r => guestsOf(r).length + (hon(r) ? 2 : 0);
+  const state = r => { const c = cap(r), u = used(r); return c && u > c ? "over" : c && u >= c ? "full" : u ? "part" : "empty"; };
+  const COL = { over: "#b3402f", full: "#3f7d3a", part: "#c58a1a", empty: "#8a8a7a" };
+  const swap = async (r, d) => { const o = rows[rows.indexOf(r) + d]; if (!o) return; try { await orgStore.update(M.table, r.id, { position: o.position }); await orgStore.update(M.table, o.id, { position: r.position }); renderOrg("seating"); } catch (e) { showToast(orgErr(e)); } };
+  return { key: "seating", M, rows, titleKey: "name", listClass: "tb-list", color: r => COL[state(r)], cls: r => "tb-" + state(r),
+    lead: r => el("span", { class: "tb-move" },
+      el("button", { type: "button", class: "ibtn sm", title: "Monter", "aria-label": "Monter la table", disabled: rows.indexOf(r) === 0, onclick: e => { e.stopPropagation(); swap(r, -1); } }, uic("haut", 14)),
+      el("button", { type: "button", class: "ibtn sm", title: "Descendre", "aria-label": "Descendre la table", disabled: rows.indexOf(r) === rows.length - 1, onclick: e => { e.stopPropagation(); swap(r, 1); } }, uic("bas", 14))),
+    title: r => el("b", { class: "ln-title tb-name", text: r.name || "—" }),
+    badges: r => [el("span", { class: "gl-b", text: r.shape || "Ronde" }), el("span", { class: "gl-b tb-count " + state(r), title: "Places occupées / places", text: used(r) + " / " + (cap(r) || "?") }), ...guestsOf(r).map(g => el("span", { class: "tb-g", text: g }))],
+    actions: r => [el("button", { type: "button", class: "ibtn sm", title: "Voir cette table sur le plan", "aria-label": "Voir cette table sur le plan", onclick: e => { e.stopPropagation(); seatLocate(r.id); } }, uic("cible", 15))],
+    kv: r => [["Notes", r.notes], ["Places en bout de table", Number(r.ends) ? String(r.ends) : ""]] };
 }
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
@@ -1703,7 +1732,7 @@ async function renderOrgInner(key) {
     const bi = el("input", { type: "number", min: "0", step: "any", inputmode: "decimal", "aria-label": "Budget global décoration et papeterie (€)", placeholder: "ex. 700" }); bi.value = decoS.env || "";
     const bm = el("span", { class: "hint" });
     bi.addEventListener("change", async () => { const v = Number(String(bi.value).replace(",", ".")) || 0; try { await store.setSetting("deco_budget", v > 0 ? String(v) : ""); showToast("Budget global enregistré"); renderOrg("deco"); } catch (e) { showToast(orgErr(e)); } });
-    sumBox.after(el("div", { class: "card deco-env" }, el("div", { class: "h-row" }, el("b", { text: "Budget global décoration et papeterie" }), infoTip("C'est l'enveloppe que vous prévoyez pour toute la décoration et la papeterie, sans détailler. Elle est comptée dans le budget global. Les articles ci-dessous servent à suivre ce que vous dépensez réellement dessus (si vous dépassez l'enveloppe, c'est le total des articles qui est compté).")), el("label", { class: "deco-env-in" }, bi, el("span", { text: "€" })), bm));
+    sumBox.after(el("div", { class: "card deco-env" }, el("div", { class: "h-row" }, el("b", { text: "Budget global", title: "Enveloppe prévue pour toute la décoration et la papeterie" }), infoTip("C'est l'enveloppe que vous prévoyez pour toute la décoration et la papeterie, sans détailler. Elle est comptée dans le budget global. Les articles ci-dessous servent à suivre ce que vous dépensez réellement dessus (si vous dépassez l'enveloppe, c'est le total des articles qui est compté).")), el("label", { class: "deco-env-in" }, bi, el("span", { text: "€" })), bm));
   }
 
   // barre d'outils : filtres (tâches) et modèle
@@ -1731,9 +1760,11 @@ async function renderOrgInner(key) {
     bar.append(gs, gp, gq);
   }
   if (key === "seating") {
-    const un = el("button", { type: "button", class: "btn small hist-btn", onclick: histUndo }), re = el("button", { type: "button", class: "btn small hist-btn", onclick: histRedo }), sv = el("button", { type: "button", class: "btn small hist-btn hist-save", title: "Valider les modifications : vide l'historique d'annulation (tout est déjà enregistré automatiquement)", onclick: () => { seatHist.undo.length = 0; seatHist.redo.length = 0; histRefresh(); showToast("Plan de tables enregistré."); } });
-    seatHist.ui = () => { un.textContent = "Annuler" + (seatHist.undo.length ? " (" + seatHist.undo.length + ")" : ""); re.textContent = "Rétablir"; sv.replaceChildren(icon("Valider", 16), " Enregistrer"); un.disabled = !seatHist.undo.length; re.disabled = !seatHist.redo.length; sv.disabled = !seatHist.undo.length && !seatHist.redo.length; un.title = "Annuler la dernière modification (Ctrl+Z)"; re.title = "Rétablir (Ctrl+Y)"; };
-    seatHist.ui(); bar.append(un, re, sv);
+    const vw = (v, ic, t) => el("button", { type: "button", class: "ibtn" + ((orgState.seatView || "plan") === v ? " on" : ""), title: t, "aria-label": t, "aria-pressed": String((orgState.seatView || "plan") === v), onclick: () => { orgState.seatView = v; renderOrg("seating"); } }, uic(ic, 18));
+    bar.append(el("span", { class: "ibtn-grp" }, vw("plan", "table", "Vue plan"), vw("list", "liste", "Vue liste détaillée")));
+    const un = el("button", { type: "button", class: "ibtn", "aria-label": "Annuler", onclick: histUndo }, uic("annuler", 18)), re = el("button", { type: "button", class: "ibtn", "aria-label": "Rétablir", onclick: histRedo }, uic("retablir", 18)), sv = el("button", { type: "button", class: "ibtn", "aria-label": "Enregistrer", onclick: () => { seatHist.undo.length = 0; seatHist.redo.length = 0; histRefresh(); showToast("Plan de tables enregistré."); } }, uic("valider", 18));
+    seatHist.ui = () => { un.title = "Annuler la dernière modification (Ctrl+Z)" + (seatHist.undo.length ? " · " + seatHist.undo.length : ""); re.title = "Rétablir (Ctrl+Y)"; sv.title = "Valider : vide l'historique d'annulation (tout est déjà enregistré automatiquement)"; un.disabled = !seatHist.undo.length; re.disabled = !seatHist.redo.length; sv.disabled = !seatHist.undo.length && !seatHist.redo.length; };
+    seatHist.ui(); if (orgState.seatView !== "list") bar.append(un, re, sv);
     if (!rows.length) seatHist.live = { rows, rot: () => "{}", layout: () => "{}" };
   }
   let tlProp = null;
@@ -1812,7 +1843,8 @@ async function renderOrgInner(key) {
   if (sheetForm) host.append(sheetForm);
   if (key === "games" && rows.length) host.append(gamesBoard(rows));
 
-  if (key === "seating" && rows.length) { const sp = await seatPlan(rows); if (tok !== orgTok) return; host.append(sp); }
+  if (key === "seating" && orgState.seatView === "list") { seatHist.live = null; seatHist.undo.length = 0; seatHist.redo.length = 0; }
+  if (key === "seating" && rows.length && orgState.seatView !== "list") { const sp = await seatPlan(rows); if (tok !== orgTok) return; host.append(sp); }
 
   // formulaire d'ajout
   const form = el("form", { class: "card org-add", novalidate: true });
@@ -1832,7 +1864,7 @@ async function renderOrgInner(key) {
     if (key === "guests") row.position = rows.reduce((m, r) => Math.max(m, r.position || 0), 0) + 1;
     try { await orgStore.insert(M.table, row); renderOrg(key); } catch (e) { showMsg(msg, orgErr(e), "err"); }
   });
-  const addBox = el("details", { class: "org-addbox" }, el("summary", {}, withIc("plus", "Ajouter", 16)), form);
+  const addBox = el("details", { class: "org-addbox" }, el("summary", { title: "Ajouter" + (key === "seating" ? " une table" : ""), "aria-label": "Ajouter" }, withIc("plus", key === "seating" ? "" : "Ajouter", 16)), form);
   host.append(addBox);
   if (key === "seating") { const spw = host.querySelector(".seat-plan-wrap"); if (spw) spw.before(addBox); }   // le formulaire d'ajout passe au-dessus du plan
 
@@ -1842,6 +1874,7 @@ async function renderOrgInner(key) {
   if (key === "tasks") shown = rows.filter(r => (orgState.filter.status === "all" || (orgState.filter.status.startsWith("s:") ? statusOf(r) === orgState.filter.status.slice(2) : orgState.filter.status === "done" ? r.done : !r.done)) && (!orgState.filter.cat || r.cat === orgState.filter.cat));
   if (!shown.length) { host.append(el("div", { class: "empty-ico" }, icon("Agneau couché", 44)), el("p", { class: "empty", text: rows.length ? "Aucune ligne avec ce filtre." : "Rien pour l'instant." })); return; }
   if (key === "vendors" || key === "seating" || key === "budget" || key === "deco" || key === "games" || key === "after" || key === "trip_book" || key === "trip_days" || key === "trip_ideas") {
+    if (key === "seating") { if (orgState.seatView === "list") host.append(linesView(tablesCfg(M, shown))); return; }
     const list = el("div", { class: "org-cards" }), hist = el("div", { class: "org-cards" });   // « hist » : achats déjà payés (déco), rangés en bas comme un historique
     const bar2 = el("div", { class: "org-fold" },
       el("button", { class: "ibtn", type: "button", text: "⊞", title: "Tout déplier", "aria-label": "Tout déplier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = true; }) }),
@@ -1873,7 +1906,7 @@ async function renderOrgInner(key) {
         const cb = el("input", { type: "checkbox", "aria-label": "Payé", title: done ? "Payé : décocher pour remettre dans les achats à faire" : "Cocher quand c'est payé (reprend prix à l'unité × nombre)" }); cb.checked = done;
         cb.addEventListener("click", e => e.stopPropagation());
         cb.addEventListener("change", async () => { try { const patch = decoPatch(r, "bought", cb.checked); await orgStore.update(M.table, r.id, patch); Object.assign(r, patch); renderOrg(key); } catch (e) { cb.checked = !cb.checked; showToast(orgErr(e)); } });
-        return [el("span", { class: "af-t" + (done ? " done" : "") }, cb, el("b", { text: r.name })), sm, el("span", { class: "num", text: done ? eur2(real) : (r.qty || 0) + " × " + eur2(r.unit || 0) + " = " + eur2(tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "wait" : done ? "ok" : ""), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : done ? "Payé" : "À acheter" })];
+        return [el("span", { class: "af-t" + (done ? " done" : "") }, cb, decoThumb(r), el("b", { text: r.name })), sm, el("span", { class: "num", text: done ? eur2(real) : (r.qty || 0) + " × " + eur2(r.unit || 0) + " = " + eur2(tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "wait" : done ? "ok" : ""), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : done ? "Payé" : "À acheter" })];
       }
       if (key === "budget") { const est = Number(r.estimated) || 0, pd = Number(r.paid) || 0, left = est - pd; return [el("span", { class: "bd-name" }, el("b", { text: r.item }), Number(r.family) > 0 ? el("small", { class: "gl-b", title: "Pris en charge par la famille" }, uic("famille", 14), " " + eur(r.family)) : ""), el("span", { class: "num", text: est ? eur(est) : "—" }), el("span", { class: "num pay " + payCls(est, pd), text: pd ? eur(pd) : "—" }), el("span", { class: "num bd-left" + (left > 0.5 ? " due" : left < -0.5 ? " over" : " ok"), text: est || pd ? (Math.abs(left) < 0.5 ? "✓" : eur(left)) : "" })]; }
       const g = guestsOf(r).length; return [el("b", { text: r.name }), el("span", { class: "sm", text: r.shape || "Ronde" }), el("span", { class: "num", text: g + " / " + (r.capacity || "?") }), el("span", { class: "sm", text: "" })];
@@ -2309,6 +2342,10 @@ Object.assign(ICONS, {
   "ui-alliances": '<circle cx="24" cy="38" r="14" class="ln"/><circle cx="41" cy="38" r="14" class="ln"/><path d="M32 8l4 5-4 5-4-5z" class="ln"/>',
   "ui-musique": '<circle cx="18" cy="47" r="7" class="ln"/><circle cx="44" cy="41" r="7" class="ln"/><path d="M25 47V16l26-6v31" class="ln"/>',
   "ui-cadeau": '<rect x="10" y="26" width="44" height="12" rx="2" class="ln"/><path d="M14 38v16h36V38M32 26v28M32 26c-9-1-15-8-11-13s11 3 11 13c0-10 7-18 11-13s-2 12-11 13" class="ln"/>',
+  "ui-retablir": '<path d="M46 26H22a13 13 0 0 0 0 26h18" class="ln"/><path d="M36 14l12 12-12 12" class="ln"/>',
+  "ui-deplacer": '<path d="M32 8v48M8 32h48" class="ln"/><path d="M25 15l7-7 7 7M25 49l7 7 7-7M15 25l-7 7 7 7M49 25l7 7-7 7" class="ln"/>',
+  "ui-grille": '<rect x="10" y="10" width="19" height="19" rx="3" class="ln"/><rect x="35" y="10" width="19" height="19" rx="3" class="ln"/><rect x="10" y="35" width="19" height="19" rx="3" class="ln"/><rect x="35" y="35" width="19" height="19" rx="3" class="ln"/>',
+  "ui-cible": '<circle cx="32" cy="32" r="14" class="ln"/><path d="M32 8v12M32 44v12M8 32h12M44 32h12" class="ln"/><circle cx="32" cy="32" r="2.4" class="dot"/>',
   "ui-cadenas": '<rect x="14" y="28" width="36" height="26" rx="5" class="ln"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" class="ln"/>',
 });
 const uic = (name, size) => { const s = el("span", { class: "ico", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 64 64" width="' + (size || 18) + '" height="' + (size || 18) + '" aria-hidden="true">' + ICONS["ui-" + name] + "</svg>"; return s; };
