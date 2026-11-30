@@ -101,7 +101,7 @@ const TAB_COL = { today: "#c58a1a", org: "#4f8a5b", later: "#b5586e", site: "#3d
 const CAT_PAL = ["#4f8a5b", "#3d6a97", "#b07d1a", "#b5586e", "#2f8a86", "#7d5aa6", "#d0762b", "#8a5a3b", "#6d8a2f", "#a3592f"];
 const catCol = c => { let h = 0; for (const ch of String(c || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CAT_PAL[h % CAT_PAL.length]; };
 const KINDS_TL = ["Préparatifs", "Photos", "Cérémonie", "Trajet", "Cocktail", "Repas", "Discours", "Jeu / animation", "Danse", "Logistique", "Autre"];
-const KIND_COL = { "Préparatifs": "#b9a77a", "Photos": "#8a9bb0", "Cérémonie": "#4f5020", "Trajet": "#9a8f80", "Cocktail": "#c58a4a", "Repas": "#a3592f", "Discours": "#7d6a9a", "Jeu / animation": "#c0605a", "Danse": "#d08aa0", "Logistique": "#7a8a6a", "Autre": "#8d8d80" };
+const KIND_COL = { "Préparatifs": "#e0a100", "Photos": "#3d8fd1", "Cérémonie": "#4f5020", "Trajet": "#1f9e8e", "Cocktail": "#c58a4a", "Repas": "#a3592f", "Discours": "#7d6a9a", "Jeu / animation": "#c0605a", "Danse": "#d08aa0", "Logistique": "#6c8f2f", "Autre": "#8d8d80" };
 const STATUS_TASK = ["À faire", "En cours", "En attente de retour", "Terminé"];
 const ORG = {
   tasks: { table: "org_tasks", label: "Tâches", order: "due", defaults: { done: false, status: STATUS_TASK[0], cat: CATS_TASK[0], who: "Les deux" }, fields: [
