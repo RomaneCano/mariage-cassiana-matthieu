@@ -551,7 +551,7 @@ const readInput = (f, inp) => f.t === "check" ? inp.checked : f.t === "number" ?
 /* Barre de répartition colorée (une part par couleur, avec légende au survol) */
 function visBar(parts) {
   const tot = parts.reduce((a, [v]) => a + (Number(v) || 0), 0); if (!tot) return "";
-  return el("div", { class: "vbar", role: "img", "aria-label": parts.map(([v, , l]) => l + " " + v).join(", ") }, ...parts.filter(([v]) => v > 0).map(([v, c, l]) => el("i", { style: "flex:" + v + ";background:" + c, title: l + " : " + (Math.round(v * 100) / 100) })));
+  return el("div", { class: "vbar", role: "img", "aria-label": parts.map(([v, , l]) => l + " " + v).join(", ") }, ...parts.filter(([v]) => v > 0).map(([v, c, l, txt]) => el("i", { style: "flex:" + v + ";background:" + c, title: l + " : " + (txt != null ? txt : Math.round(v * 100) / 100) })));
 }
 function orgSummary(key, rows, deco) {
   const box = el("div", { class: "org-sum" });
@@ -598,7 +598,9 @@ function orgSummary(key, rows, deco) {
     chip("étapes", String(rows.length), "c-tl");
     { const dm = t => { const [h, m] = String(t).split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); };   // après minuit = fin de journée
       const ts = rows.map(r => r.time).filter(Boolean).sort((a, b) => dm(a) - dm(b)), te = rows.map(r => r.end_time || r.time).filter(Boolean).sort((a, b) => dm(a) - dm(b)); if (ts.length) { chip("début", rmHm(ts[0]), "c-hand"); chip("fin", rmHm(te[te.length - 1]), "c-alg"); } }
-    { const ks = {}; rows.forEach(r => { if (r.kind) ks[r.kind] = (ks[r.kind] || 0) + 1; }); const tot = Object.values(ks).reduce((a, b) => a + b, 0); if (tot) box.append(visBar(Object.entries(ks).map(([k, n]) => [n, KIND_COL[k] || "#8d8d80", k]))); } 
+    { const ks = {}, hm = d => d >= 60 ? Math.floor(d / 60) + " h" + (d % 60 ? " " + String(d % 60).padStart(2, "0") : "") : d + " min";
+      rows.forEach(r => { if (!r.kind) return; const a = tlMins(r.time), b = tlMins(r.end_time), d = (a != null && b != null && b > a) ? b - a : 0; ks[r.kind] = (ks[r.kind] || 0) + d; });
+      const tot = Object.values(ks).reduce((a, b) => a + b, 0); if (tot) box.append(visBar(Object.entries(ks).map(([k, n]) => [n, KIND_COL[k] || "#8d8d80", k, hm(n)]))); } 
   }
   if (key === "tasks") box.append(visBar([[rows.filter(r => statusOf(r) === "Terminé").length, "#3f7d3a", "Terminées"], [rows.filter(r => statusOf(r) === "En cours").length, "#3d6a97", "En cours"], [rows.filter(r => statusOf(r) === "En attente de retour").length, "#c58a1a", "En attente"], [rows.filter(r => statusOf(r) === "À faire").length, "#b8b4a0", "À faire"]]));
   if (key === "budget") { const pdd = rows.reduce((a, r) => a + (Number(r.paid) || 0), 0) + (deco ? deco.paid : 0), est = rows.reduce((a, r) => a + (Number(r.estimated) || 0), 0) + (deco ? deco.total : 0); box.append(visBar([[Math.min(pdd, est), "#3f7d3a", "Payé"], [Math.max(0, est - pdd), "#d9a79e", "Reste à payer"]])); }
