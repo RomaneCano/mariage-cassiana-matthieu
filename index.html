@@ -262,6 +262,7 @@ body.editing [data-ed]:focus{outline:2px solid var(--olive);background:#fffdf3}
 [data-ed][data-empty]{display:none!important}
 body.editing [data-ed][data-empty]{display:inline-block!important;min-width:9em;min-height:1.3em;vertical-align:top}
 body.editing [data-ed][data-empty][data-dup]{display:none!important}
+body.editing [data-ed][data-empty]:not([data-dup]){display:block!important;width:100%;min-height:3.2em;padding:8px 12px;border:1.5px dashed #b9b196;border-radius:10px;background:rgba(255,253,245,.6);text-align:inherit;box-sizing:border-box}
 body.editing [data-ed][data-empty]::before{content:"Ajouter du texte";opacity:.5;font-style:italic;font-size:.85em}
 
 /* Espace mariés étendu : navigation, aujourd'hui, organisation, photos, prière */
