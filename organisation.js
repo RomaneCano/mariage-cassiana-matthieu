@@ -1654,7 +1654,8 @@ function linesView(cfg) {
       ...(cfg.actions ? cfg.actions(r) : []),
       el("button", { type: "button", class: "ibtn sm", title: "Modifier", "aria-label": "Modifier", text: "✏️", onclick: e => { e.stopPropagation(); orgOpen.add(r.id); if (guestEdit.has(r.id)) guestEdit.delete(r.id); else guestEdit.add(r.id); redraw(r); } }),
       el("button", { type: "button", class: "ibtn sm", title: "Supprimer", "aria-label": "Supprimer", text: "🗑️", onclick: async e => { e.stopPropagation(); if (!window.confirm("Supprimer « " + (r[cfg.titleKey] || "cette ligne") + " » ?")) return; try { await orgStore.remove(M.table, r.id); orgOpen.delete(r.id); guestEdit.delete(r.id); renderOrg(key); } catch (er) { showToast(orgErr(er)); } } }));
-    const toggle = () => { if (orgOpen.has(r.id)) orgOpen.delete(r.id); else orgOpen.add(r.id); redraw(r); };
+    const hasMore = () => !!cfg.quick || cfg.kv(r).some(([, v]) => v);
+    const toggle = () => { if (!hasMore()) { orgOpen.add(r.id); if (guestEdit.has(r.id)) { guestEdit.delete(r.id); orgOpen.delete(r.id); } else guestEdit.add(r.id); redraw(r); return; } if (orgOpen.has(r.id)) orgOpen.delete(r.id); else orgOpen.add(r.id); redraw(r); };   // rien de plus à montrer : un clic ouvre directement la modification
     head.addEventListener("click", toggle); head.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === head) { e.preventDefault(); toggle(); } });
     return head;
   };
@@ -1695,7 +1696,7 @@ function lineCfg(key, M, rows) {
     lead: r => el("span", { class: "ln-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("b", { class: "ln-end", text: "→ " + rmHm(r.end_time) }) : el("small", { text: "fin ?" })),
     title: r => el("b", { class: "ln-title", text: r.title || "—" }),
     badges: r => [slotW(r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", 170), slotW(tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : "", 90), slotW(r.place ? el("span", { class: "gl-b place", title: r.place }, uic("lieu", 13), " " + r.place) : "", 0), slotW(r.game ? el("span", { class: "gl-b", title: r.game }, uic("fete", 14), " " + r.game) : "", 190)],
-    kv: r => [["Lieu", r.place], ["Jeu / activité", r.game], ["Qui", r.who], ["Notes", r.notes]] };
+    kv: r => [["Qui", r.who], ["Notes", r.notes]] };
   const late = r => !r.done && r.due && r.due < todayISO();
   const monthOf = r => { if (statusOf(r) === "Terminé") return "Terminées"; if (!r.due) return "Sans échéance"; const d = new Date(r.due + "T12:00:00"); const m = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return m.charAt(0).toUpperCase() + m.slice(1); };
   const rel = r => { const n = daysBetween(todayISO(), r.due); return n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n > 1 ? (n <= 60 ? "dans " + n + " j" : "dans " + Math.round(n / 30) + " mois") : n === -1 ? "hier" : "il y a " + Math.abs(n) + " j"; };
