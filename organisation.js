@@ -111,8 +111,8 @@ const ORG = {
     { k: "name", l: "Article", t: "text", req: true, span: 6, ph: "ex. miroirs, bougies, menus…" },
     { k: "link", l: "Lien", t: "text", span: 6, ph: "https://… (page du produit)" },
     { k: "unit", l: "Prix à l'unité (€)", t: "number", sec: "Achat", span: 2 }, { k: "qty", l: "Nombre", t: "number", span: 2 }, { k: "bought", l: "Payé", t: "check", span: 2 }, { k: "paid", l: "Prix d'achat réel, au total (€), si différent", t: "number", span: 6 },
-    { k: "for_sale", l: "À revendre après le mariage", t: "check", sec: "Revente", span: 2 }, { k: "sale_price", l: "Prix de revente souhaité, au total (€)", t: "number", span: 4 },
-    { k: "sold", l: "Vendu", t: "check", span: 2 }, { k: "sold_price", l: "Vendu pour (€)", t: "number", span: 2 }, { k: "sold_to", l: "Vendu à / où", t: "text", span: 2, ph: "ex. Leboncoin, Vinted, une amie…" },
+    { k: "for_sale", l: "À revendre après le mariage", t: "check", noform: true }, { k: "sale_price", l: "Prix de revente souhaité, au total (€)", t: "number", noform: true },
+    { k: "sold", l: "Vendu", t: "check", noform: true }, { k: "sold_price", l: "Vendu pour (€)", t: "number", noform: true }, { k: "sold_to", l: "Vendu à / où", t: "text", noform: true, ph: "ex. Leboncoin, Vinted, une amie…" },
     { k: "notes", l: "Notes", t: "text", span: 6 }] },
   vendors: { table: "org_vendors", label: "Prestataires", order: "role", defaults: { status: "À contacter", role: "Autre" }, fields: [
     { k: "name", l: "Prestataire", t: "text", req: true, wide: true }, { k: "role", l: "Catégorie", t: "select", o: ROLES, newable: true },
@@ -1751,7 +1751,7 @@ async function renderOrgInner(key) {
   const form = el("form", { class: "card org-add", novalidate: true });
   const inputs = {};
   const grid = el("div", { class: "org-grid" });
-  M.fields.filter(f => f.t !== "check" && !f.det).forEach(f => { const inp = fieldInput(f, M.defaults[f.k]); inputs[f.k] = inp; grid.append(el("label", { class: labelCls(f) }, el("span", { text: f.l }), inp)); });
+  M.fields.filter(f => f.t !== "check" && !f.det && !f.noform).forEach(f => { const inp = fieldInput(f, M.defaults[f.k]); inputs[f.k] = inp; grid.append(el("label", { class: labelCls(f) }, el("span", { text: f.l }), inp)); });
   const msg = el("p", { class: "msg", role: "status", hidden: true });
   form.append(el("h3", { text: "Ajouter" }), grid, el("button", { class: "btn solid small", type: "submit", text: "Ajouter" }), msg);
   form.addEventListener("submit", async ev => {
@@ -1823,7 +1823,7 @@ async function renderOrgInner(key) {
       const g = el("div", { class: "org-grid" });
       let lastSec = null;
       M.fields.forEach(f => {
-        if (key === "after" && f.k === "done") return;
+        if ((key === "after" && f.k === "done") || f.noform) return;
         const inp = fieldInput(f, r[f.k], r);
         inp.addEventListener("change", async () => {
           let v = readInput(f, inp);
