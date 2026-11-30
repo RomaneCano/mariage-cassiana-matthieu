@@ -1902,7 +1902,7 @@ async function renderOrgInner(key) {
     if (!rows.length) seatHist.live = { rows, rot: () => "{}", layout: () => "{}" };
   }
   let tlProp = null;
-  if (key === "timeline") bar.append(el("button", { type: "button", class: "btn small", text: "Proposer un déroulé type", title: "Vous choisissez les étapes à ajouter ; rien n'est imposé", onclick: () => {
+  if (key === "timeline" && !rows.length) bar.append(el("button", { type: "button", class: "btn small", text: "Proposer un déroulé type", title: "Vous choisissez les étapes à ajouter ; rien n'est imposé", onclick: () => {
     if (tlProp) { tlProp.remove(); tlProp = null; return; }
     const byTime = new Map(rows.map(r => [r.time, r])), items = [];
     TPL.timeline().forEach(t => {
@@ -1974,6 +1974,11 @@ async function renderOrgInner(key) {
     bar.append(delBtn);
   }
   host.append(bar);
+  if (key === "timeline") {   // le bouton de sélection rejoint les autres actions de la feuille ; la barre vide disparaît
+    const act = host.querySelector(".rm-act"), sel = bar.querySelector(".sel-toggle");
+    if (act && sel) act.append(sel);
+    if (!bar.children.length) bar.style.display = "none";
+  }
   if (sheetForm) host.append(sheetForm);
   if (key === "games" && rows.length) host.append(gamesBoard(rows, "ideas"));
 
