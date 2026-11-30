@@ -1559,11 +1559,19 @@ function guestsView(rows) {
   let kept = false; try { kept = !!localStorage.getItem(INVITE_KEY_LS + ":keep"); } catch {}
   if (kept) { sheetSt.textContent = "Synchronisation automatique activée"; if (!window.__sheetOpenSynced) { window.__sheetOpenSynced = true; setTimeout(() => syncSheet(true), 800); } }
   const addBox = el("form", { class: "gl-add", hidden: true, novalidate: true });
-  const aPre = el("input", { type: "text", placeholder: "Prénom", "aria-label": "Prénom", required: true }), aNom = el("input", { type: "text", placeholder: "Nom de famille", "aria-label": "Nom de famille" });
-  addBox.append(aPre, aNom, el("button", { type: "submit", class: "btn solid small", text: "Ajouter" }));
+  const aPre = el("input", { type: "text", placeholder: "Prénom *", "aria-label": "Prénom", required: true }), aNom = el("input", { type: "text", placeholder: "Nom de famille", "aria-label": "Nom de famille" });
+  const aTel = el("input", { type: "text", placeholder: "Téléphone", "aria-label": "Téléphone" }), aAge = el("input", { type: "text", placeholder: "Âge (ex. 8 ans)", "aria-label": "Âge" });
+  const aAlg = el("input", { type: "text", placeholder: "Allergie", "aria-label": "Allergie" }), aAdr = el("input", { type: "text", placeholder: "Adresse", "aria-label": "Adresse" });
+  const sel2 = (label, opts, def) => { const x = el("select", { "aria-label": label }, ...opts.map(([v, t]) => el("option", { value: v, text: t }))); x.value = def; return x; };
+  const aPres = sel2("Présence cérémonie", [["ATT", "Cérémonie : en attente"], ["OUI", "Cérémonie : présent(e)"], ["NON", "Cérémonie : absent(e)"]], "ATT");
+  const aMai = sel2("Mairie", [["", "Mairie : non invité(e)"], ["ATT", "Mairie : en attente"], ["OUI", "Mairie : présent(e)"], ["NON", "Mairie : absent(e)"]], "");
+  const aEnv = sel2("Mode d'invitation", [["", "Invitation : aucune"], ...ORG.guests.fields.find(f => f.k === "envoi").o.map(o => [o, "Invitation : " + o])], "");
+  const aNote = el("input", { type: "text", placeholder: "Notes", "aria-label": "Notes" });
+  addBox.append(el("h4", { text: "Nouvel invité" }), el("div", { class: "gl-add-grid" }, aPre, aNom, aTel, aAge, aAlg, aAdr, aPres, aMai, aEnv, aNote), el("button", { type: "submit", class: "btn solid small", text: "Ajouter" }));
   addBox.addEventListener("submit", async ev => {
     ev.preventDefault(); const p = aPre.value.trim(); if (!p) { aPre.focus(); return; }
-    try { await orgStore.insert("org_guests", { prenom: p, nom: aNom.value.trim() || null, presence: "ATT", position: rows.reduce((m, r) => Math.max(m, r.position || 0), 0) + 1 }); renderOrg("guests"); } catch (e) { showToast(orgErr(e)); }
+    const v = x => x.value.trim() || null;
+    try { await orgStore.insert("org_guests", { prenom: p, nom: v(aNom), tel: v(aTel), age: v(aAge), allergie: v(aAlg), adresse: v(aAdr), notes: v(aNote), presence: aPres.value, presence_mairie: aMai.value || null, envoi: aEnv.value || null, position: rows.reduce((m, r) => Math.max(m, r.position || 0), 0) + 1 }); renderOrg("guests"); } catch (e) { showToast(orgErr(e)); }
   });
   orgState.fab = () => { addBox.hidden = !addBox.hidden; if (!addBox.hidden) aPre.focus(); };
   const tools = el("div", { class: "gl-tools" }, q, stat, fl, el("span", { class: "gl-sp" }),

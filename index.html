@@ -1041,6 +1041,11 @@ body.editing #org-fab{display:none!important}
 .ph-link{border-left:6px solid #3d6a97;background:#e3ecf5!important}.ph-link input{min-height:34px!important;padding:3px 12px!important;font-size:.88rem}
 .drop{padding:14px!important;border-color:#2f8a86!important;background:#d9ecec!important;color:#1f5f5c}.drop b{font-size:1rem}.drop span{font-size:.85rem}
 #photos-admin .hint[role=status]:empty{display:none}
+.gl-add:not([hidden]){width:min(620px,calc(100vw - 32px))!important;max-height:78vh;overflow:auto;display:grid;gap:10px}.gl-add h4{margin:0;color:var(--ac)}
+.gl-add-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gl-add-grid input,.gl-add-grid select{min-height:36px;padding:4px 10px;font-size:.88rem;width:100%;min-width:0}
+@media(max-width:560px){.gl-add-grid{grid-template-columns:1fr}}
+/* barres d'outils décalées pour ne pas passer sous le décor de fleurs du coin droit */
+@media(min-width:900px){.gl-tools,.org-tools,.plan-wrap,.rm-bar,.tcal-head,.trip-head,#org-body>.org-sum{padding-right:72px}}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2914,7 +2919,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301003"></script>
+<script src="organisation.js?v=202611301008"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
