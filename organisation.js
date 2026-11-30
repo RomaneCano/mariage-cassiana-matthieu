@@ -1451,13 +1451,14 @@ function roadmapPanel(ctx) {
     const msgI = el("textarea", { rows: "2", "aria-label": "Message pour l'invité", placeholder: "Un petit mot imprimé en haut de la feuille (facultatif)" }); msgI.value = rm.message || ""; msgI.addEventListener("change", () => upd(rm, { message: msgI.value.trim() || null }, true));
     const guestSel = rm.kind === "guest" ? el("select", { "aria-label": "Invité" }, opt("", "— choisir —"), ...sortRows("guests", [...guests]).map(x => opt(x.id, guestDisplay(x)))) : null;
     if (guestSel) { guestSel.value = rm.guest_id || ""; guestSel.addEventListener("change", () => { const x = guests.find(y => y.id === guestSel.value); upd(rm, { guest_id: guestSel.value || null, name: x ? guestDisplay(x) : rm.name }); }); }
-    wrap.append(el("div", { class: "rm-meta" },
-      guestSel ? el("label", {}, el("span", { text: "Invité" }), guestSel) : el("label", {}, el("span", { text: "Nom du modèle" }), inp("Nom", rm.name, v => v && upd(rm, { name: v }, true))),
-      el("label", {}, el("span", { text: "Profil" }), inp("Profil", rm.profile, v => upd(rm, { profile: v }, true), { list: "rm-profiles" }), el("datalist", { id: "rm-profiles" }, ...RM_PROFILES.map(p => el("option", { value: p })))),
-      el("label", {}, el("span", { text: "Avancement" }), stSel),
-      rm.kind === "guest" ? el("label", { class: "rm-chk" }, sent, el("span", { text: rm.sent ? "Envoyée le " + (rm.sent_at ? frDate(rm.sent_at) : "—") : "Envoyée à l'invité" })) : "",
-      el("label", { class: "rm-wide" }, el("span", { text: "Message pour l'invité (imprimé)" }), msgI)),
-      g && g.presence_mairie ? el("p", { class: "hint", text: "Cet invité est convié à la mairie (" + ({ OUI: "présent", NON: "absent", ATT: "réponse en attente" }[g.presence_mairie] || "") + ")." }) : "",
+    const stSeg = el("div", { class: "gl-seg" }, ...RM_STATUS.map(x => el("button", { type: "button", class: "gl-sb" + ((rm.status || "À faire") === x ? " on" : ""), style: "--c:" + ({ "À faire": "#8a8a7a", "En cours": "#3d6a97", "Terminée": "#3f7d3a" }[x]), text: x, onclick: () => upd(rm, { status: x }) })));
+    const sentBtn = rm.kind === "guest" ? el("button", { type: "button", class: "gl-sb" + (rm.sent ? " on" : ""), style: "--c:#3f7d3a", "aria-pressed": String(!!rm.sent), title: "Marquer comme envoyée à l'invité", onclick: () => upd(rm, { sent: !rm.sent, sent_at: rm.sent ? null : todayISO() }) }, uic("courrier", 15), " " + (rm.sent ? "Envoyée" + (rm.sent_at ? " le " + frDate(rm.sent_at) : "") : "Pas encore envoyée")) : "";
+    const nameEl = guestSel ? el("div", { class: "rmh-name" }, guestSel) : el("div", { class: "rmh-name" }, inp("Nom du modèle", rm.name, v => v && upd(rm, { name: v }, true)));
+    const prof = inp("Profil", rm.profile, v => upd(rm, { profile: v }, true), { list: "rm-profiles", placeholder: "Profil (témoins, famille…)" });
+    msgI.rows = 1; msgI.placeholder = "Petit mot personnel imprimé en haut de la feuille (facultatif)";
+    wrap.append(el("div", { class: "rm-head2" },
+      el("div", { class: "rmh-top" }, nameEl, el("div", { class: "rmh-prof" }, uic("famille", 15), prof, el("datalist", { id: "rm-profiles" }, ...RM_PROFILES.map(pp => el("option", { value: pp }))))),
+      el("div", { class: "rmh-mid" }, stSeg, sentBtn), msgI),
       el("div", { class: "rm-act" },
         (orgState.rmPrint = () => rmPrint(rm, steps, who), ""),
         rm.kind === "guest" ? el("button", { type: "button", class: "ibtn", "aria-label": "Envoyer par e-mail", disabled: !g || !steps.length, title: (rm.sent ? "Renvoyer" : "Envoyer") + " le planning à l'invité par e-mail (depuis cassmattas@gmail.com)", onclick: async e => {

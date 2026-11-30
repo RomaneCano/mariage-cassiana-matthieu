@@ -1066,6 +1066,13 @@ body.editing #org-fab{display:none!important}
 .rmposter .rmp-tl{margin-left:34pt}
 @media print{.rmposter{box-shadow:none;border:0;border-radius:0;margin:0;padding:0;max-width:none}}
 
+/* Feuille de route : en-tête compact et lisible */
+.rm-head2{display:grid;gap:8px;padding:10px 14px;border-radius:14px;border-left:6px solid #7d5aa6;background:#ece4f4}
+.rmh-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rmh-name{flex:0 1 340px;min-width:0}
+.rmh-name select,.rmh-name input{font-size:1.15rem;font-weight:700;min-height:40px;padding:4px 12px;background:#fff;border:1px solid #cfc0e0;border-radius:10px;width:100%;max-width:340px;color:#3b2a52}
+.rmh-prof{display:flex;gap:6px;align-items:center;color:#7d5aa6}.rmh-prof input{min-height:34px;padding:3px 12px;font-size:.88rem;background:#fff;border:1px solid #cfc0e0;border-radius:999px;width:210px}
+.rmh-mid{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center}
+.rm-head2 textarea{min-height:36px;height:36px;resize:vertical;padding:6px 12px;font-size:.88rem;font-style:italic;background:#fff;border:1px solid #cfc0e0;border-radius:10px;width:100%}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2945,7 +2952,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301017"></script>
+<script src="organisation.js?v=202611301018"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
