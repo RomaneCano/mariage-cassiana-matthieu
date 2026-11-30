@@ -1201,6 +1201,13 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 #pray-body .verse-full{text-align:left;max-width:640px;margin:18px auto 0;padding:18px 24px;border-radius:14px;background:#fffdf5;border:1px solid #e8d9ae;font-size:1rem;line-height:1.8;color:#3a3420}
 #pray-body .verse-link{margin-top:22px!important}#pray-body .verse-link a{color:#7d5aa6;font-size:.9rem}
 @media(max-width:640px){#pray-body .verse-card{padding:34px 18px 26px!important}#pray-body .verse-text{font-size:1.5rem!important}}
+/* Photos : sobre */
+.pub-card,.pub-card.on,.ph-link{background:#fbf8f0!important;border:1px solid #e6dfc9!important;border-left:4px solid #d9b877!important}
+.pub-card.on{border-left-color:#8fae88!important}
+.ph-link{border-left-color:#cbc4aa!important}
+.drop{background:#fbf8f0!important;border:1.5px dashed #cbc4aa!important;color:var(--olive)!important}
+.drop:hover{background:#f4efe0!important}
+.pub-card .btn{background:var(--olive)!important;color:#fff!important}
 /* Chronologie : flèches nettes */
 .rt-link{display:grid!important;grid-template-columns:62px 44px minmax(0,1fr)!important;height:30px!important;grid-template-rows:none!important}
 .rt-link .rt-ar{grid-column:2;justify-self:center;position:relative;width:2px;height:100%;background:#cfc7ad}
@@ -3097,7 +3104,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301053"></script>
+<script src="organisation.js?v=202611301100"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
