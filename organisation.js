@@ -571,7 +571,8 @@ function orgSummary(key, rows, deco) {
     chip("tables", String(rows.length), "c-all"); chip("invités placés", String(placed), "c-ok"); chip("places", String(cap), cap && placed > cap ? "warn" : "c-link"); if (cap && placed <= cap) chip("places libres", String(cap - placed), "c-wait");
   } else if (key === "timeline") {
     chip("étapes", String(rows.length), "c-tl");
-    { const ts = rows.map(r => r.time).filter(Boolean).sort(), te = rows.map(r => r.end_time || r.time).filter(Boolean).sort(); if (ts.length) { chip("début", rmHm(ts[0]), "c-hand"); chip("fin", rmHm(te[te.length - 1]), "c-alg"); } }
+    { const dm = t => { const [h, m] = String(t).split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); };   // après minuit = fin de journée
+      const ts = rows.map(r => r.time).filter(Boolean).sort((a, b) => dm(a) - dm(b)), te = rows.map(r => r.end_time || r.time).filter(Boolean).sort((a, b) => dm(a) - dm(b)); if (ts.length) { chip("début", rmHm(ts[0]), "c-hand"); chip("fin", rmHm(te[te.length - 1]), "c-alg"); } }
     { const ks = {}; rows.forEach(r => { if (r.kind) ks[r.kind] = (ks[r.kind] || 0) + 1; }); const tot = Object.values(ks).reduce((a, b) => a + b, 0); if (tot) box.append(visBar(Object.entries(ks).map(([k, n]) => [n, KIND_COL[k] || "#8d8d80", k]))); } 
   }
   if (key === "tasks") box.append(visBar([[rows.filter(r => statusOf(r) === "Terminé").length, "#3f7d3a", "Terminées"], [rows.filter(r => statusOf(r) === "En cours").length, "#3d6a97", "En cours"], [rows.filter(r => statusOf(r) === "En attente de retour").length, "#c58a1a", "En attente"], [rows.filter(r => statusOf(r) === "À faire").length, "#b8b4a0", "À faire"]]));
@@ -1584,7 +1585,7 @@ function guestsView(rows) {
     const slot = n => el("span", { class: "gl-slot" }, n || "");
     const alg = r.allergie && r.allergie.trim();
     badges.append(
-      slot(r.envoi ? el("span", { class: "gl-b env" + (r.invite_sent_at ? " sent" : ""), title: r.envoi + (r.invite_sent_at ? " : envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : " : pas encore envoyée") }, uic(G_ENVOI[r.envoi] || "courrier", 17)) : null),
+      slot(r.envoi ? el("span", { class: "gl-b env" + (r.invite_sent_at ? " sent" : ""), title: r.envoi + (r.invite_sent_at ? (r.envoi === "Remise en main" ? " : effectuée le " : " : envoyé le ") + frDate(String(r.invite_sent_at).slice(0, 10)) : (r.envoi === "Remise en main" ? " : pas encore effectuée" : " : pas encore envoyé")) }, uic(G_ENVOI[r.envoi] || "courrier", 17)) : null),
       slot(alg ? el("span", { class: "gl-b alg", title: "Allergie : " + r.allergie.trim() }, uic("allergie", 17)) : null),
       slot(guestKid(r) ? el("span", { class: "gl-b kid", title: "Enfant" + (r.age ? " (" + r.age + ")" : "") }, uic("enfant", 18)) : null),
       slot(r.presence_mairie ? el("span", { class: "gl-b mai", style: "--c:" + G_COL[r.presence_mairie], title: "Mairie : " + (G_LAB[r.presence_mairie] || "") }, uic("mairie", 17)) : null),
@@ -1607,7 +1608,7 @@ function guestsView(rows) {
     const quick = el("div", { class: "gl-quick" },
       el("div", {}, el("span", { class: "gl-ql", text: "Cérémonie" }), seg(r, "presence", [["OUI", "Présent", G_COL.OUI], ["ATT", "En attente", G_COL.ATT], ["NON", "Absent", G_COL.NON]], r.presence || "ATT")),
       el("div", {}, el("span", { class: "gl-ql", text: "Mairie" }), seg(r, "presence_mairie", [["", "Non invité", "#8a8a7a"], ["OUI", "Présent", G_COL.OUI], ["ATT", "En attente", G_COL.ATT], ["NON", "Absent", G_COL.NON]], r.presence_mairie || "")),
-      r.envoi ? el("div", {}, el("span", { class: "gl-ql", text: "Invitation" }), el("button", { type: "button", class: "gl-sb wide" + (r.invite_sent_at ? " on" : ""), style: "--c:" + G_COL.OUI, "aria-pressed": String(!!r.invite_sent_at), onclick: () => upd(r, { invite_sent_at: r.invite_sent_at ? null : new Date().toISOString() }) }, uic(G_ENVOI[r.envoi] || "courrier", 15), " " + (r.invite_sent_at ? "Envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : "Marquer comme envoyée"))) : "");
+      r.envoi ? el("div", {}, el("span", { class: "gl-ql", text: "Invitation" }), el("button", { type: "button", class: "gl-sb wide" + (r.invite_sent_at ? " on" : ""), style: "--c:" + G_COL.OUI, "aria-pressed": String(!!r.invite_sent_at), onclick: () => upd(r, { invite_sent_at: r.invite_sent_at ? null : new Date().toISOString() }) }, uic(G_ENVOI[r.envoi] || "courrier", 15), " " + (r.invite_sent_at ? (r.envoi === "Remise en main" ? "Remise le " : "Envoyé le ") + frDate(String(r.invite_sent_at).slice(0, 10)) : (r.envoi === "Remise en main" ? "Marquer comme remise" : "Marquer comme envoyé")))) : "");
     box.append(quick, el("div", { class: "gl-kvs" }, row("Téléphone", r.tel), row("Adresse", r.adresse), row("Âge", r.age), row("Mode d'invitation", r.envoi), row("Allergie", r.allergie), row("Notes", r.notes)));
     if (!box.querySelector(".gl-kv")) box.append(el("p", { class: "hint", text: "Aucun autre détail." }));
     return box;
