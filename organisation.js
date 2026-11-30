@@ -1406,18 +1406,17 @@ function roadmapPanel(ctx) {
       el("label", { class: "rm-wide" }, el("span", { text: "Message pour l'invité (imprimé)" }), msgI)),
       g && g.presence_mairie ? el("p", { class: "hint", text: "Cet invité est convié à la mairie (" + ({ OUI: "présent", NON: "absent", ATT: "réponse en attente" }[g.presence_mairie] || "") + ")." }) : "",
       el("div", { class: "rm-act" },
-        el("button", { type: "button", class: "btn small solid", onclick: () => rmPrint(rm, steps, who) }, withIc("imprimer", "Imprimer la feuille", 16)),
-        rm.kind === "guest" ? el("button", { type: "button", class: "btn small", disabled: !g || !steps.length, title: "Envoie le planning à l'invité depuis cassmattas@gmail.com", onclick: async e => {
+        (orgState.rmPrint = () => rmPrint(rm, steps, who), ""),
+        rm.kind === "guest" ? el("button", { type: "button", class: "ibtn", "aria-label": "Envoyer par e-mail", disabled: !g || !steps.length, title: (rm.sent ? "Renvoyer" : "Envoyer") + " le planning à l'invité par e-mail (depuis cassmattas@gmail.com)", onclick: async e => {
           let addr = String(g.email || "").trim();
           if (!isMail(addr)) { addr = (window.prompt("Adresse e-mail de " + nm(rm) + " :") || "").trim(); if (!addr) return; if (!isMail(addr)) { showToast("Cette adresse e-mail n'est pas valide."); return; } }
           if (!window.confirm((rm.sent ? "Cette feuille a déjà été envoyée. La renvoyer à " : "Envoyer la feuille de route à ") + addr + " ?")) return;
-          const b = e.currentTarget; b.disabled = true; b.textContent = "Envoi…";
+          const b = e.currentTarget; b.disabled = true; b.style.opacity = ".4";
           try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast("Feuille envoyée à " + addr + (res === "ok" ? "" : " (vérifiez dans Gmail > Envoyés)")); }
-          catch (err) { showToast(err.message || String(err)); b.disabled = false; b.replaceChildren(withIc("courrier", rm.sent ? "Renvoyer par e-mail" : "Envoyer par e-mail", 16)); }
-        } }, withIc("courrier", rm.sent ? "Renvoyer par e-mail" : "Envoyer par e-mail", 16)) : "",
-        el("button", { type: "button", class: "btn small", text: rm.kind === "profile" ? "Appliquer à des invités…" : "Dupliquer pour d'autres invités…", title: "Crée des copies de cette feuille, une par invité coché", onclick: () => openCreate({ kind: "guest", src: rm.id, profile: rm.profile || "" }) }),
-        rm.kind === "guest" ? el("button", { type: "button", class: "btn small", text: "En faire un modèle de profil", onclick: () => openCreate({ kind: "profile", src: rm.id, profile: rm.profile || "", name: rm.profile || "" }) }) : "",
-        el("button", { type: "button", class: "btn small", text: "← Déroulé général", onclick: () => go(null) }),
+          catch (err) { showToast(err.message || String(err)); b.disabled = false; b.style.opacity = ""; }
+        } }, uic("courrier", 18)) : "",
+        el("button", { type: "button", class: "ibtn", title: rm.kind === "profile" ? "Appliquer ce modèle à des invités" : "Dupliquer pour d'autres invités", "aria-label": "Dupliquer pour d'autres invités", onclick: () => openCreate({ kind: "guest", src: rm.id, profile: rm.profile || "" }) }, uic("copie", 18)),
+        rm.kind === "guest" ? el("button", { type: "button", class: "ibtn", title: "En faire un modèle de profil (famille, témoins…)", "aria-label": "En faire un modèle de profil", onclick: () => openCreate({ kind: "profile", src: rm.id, profile: rm.profile || "", name: rm.profile || "" }) }, uic("famille", 18)) : "",
         el("button", { type: "button", class: "ibtn", text: "🗑️", title: "Supprimer cette feuille", "aria-label": "Supprimer cette feuille", onclick: async () => {
           if (!window.confirm("Supprimer cette feuille de route et ses " + steps.length + " étape(s) ?")) return;
           try { await remote.from("org_timeline").delete().eq("roadmap_id", rm.id); const { error } = await remote.from("org_roadmaps").delete().eq("id", rm.id); if (error) throw error; showToast("Feuille supprimée"); go(null); } catch (e) { showToast(orgErr(e)); }
@@ -2734,7 +2733,7 @@ function makePrintMenu() {
   btn.addEventListener("click", e => {
     e.stopPropagation(); const open = menu.hidden; document.querySelectorAll(".print-menu").forEach(m => m.hidden = true); if (!open) return;
     const d = currentExport();
-    menu.replaceChildren(item("Imprimer ou enregistrer en PDF", () => setTimeout(() => window.print(), 50)), ...(d && d.rows.length ? [el("hr"), item("Exporter en Excel (.xlsx)", () => exportXLSX(d)), item("Exporter en CSV", () => exportCSV(d))] : []));
+    menu.replaceChildren(...(orgState.key === "timeline" && orgState.rmId && orgState.rmPrint ? [item("Imprimer la feuille de route (mise en page invité)", () => orgState.rmPrint())] : []), item("Imprimer ou enregistrer en PDF", () => setTimeout(() => window.print(), 50)), ...(d && d.rows.length ? [el("hr"), item("Exporter en Excel (.xlsx)", () => exportXLSX(d)), item("Exporter en CSV", () => exportCSV(d))] : []));
     menu.hidden = false;
     const r = btn.getBoundingClientRect();   // le menu flotte au-dessus de la barre latérale (sinon il est coupé)
     Object.assign(menu.style, { position: "fixed", left: Math.max(8, r.left) + "px", right: "auto", top: "auto", bottom: Math.max(8, window.innerHeight - r.top + 6) + "px", zIndex: "300", minWidth: "250px" });

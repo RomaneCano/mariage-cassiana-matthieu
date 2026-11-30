@@ -973,6 +973,8 @@ body{--ink:#2f3012}
 .slotw.flex{flex:1 1 220px;width:auto}.gl-b.place{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
 .ln-item .gl-badges{overflow:visible}
 .rm-g .tag{flex:none;white-space:nowrap;padding:0 6px;border-radius:999px;background:#e6eef7;color:#245a94}.rm-g .tag.has{background:#dcebd6;color:#2a6b1c;font-weight:700}.rm-g span{min-width:0}
+.print-menu{background:var(--paper)!important;border:1px solid var(--olive-soft);border-radius:12px;box-shadow:0 10px 28px rgba(30,30,10,.35);padding:6px!important;z-index:400!important}.print-menu button{display:block;width:100%;text-align:left;padding:8px 12px;border:0;background:transparent;font:inherit;font-size:.9rem;border-radius:8px;cursor:pointer;white-space:nowrap}.print-menu button:hover{background:var(--paper-2)}.print-menu hr{margin:4px 0;border:0;border-top:1px solid var(--line)}
+.rm-act{display:flex;gap:8px;align-items:center}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2777,7 +2779,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300922"></script>
+<script src="organisation.js?v=202611300925"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
