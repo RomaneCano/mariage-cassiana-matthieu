@@ -1088,6 +1088,7 @@ body.editing #org-fab{display:none!important}
 .gb-ideas{display:flex;gap:6px;flex-wrap:wrap}.gb-sub{margin:14px 0 6px;color:#a8561a}
 .jb-bywrap{display:flex;gap:10px;align-items:center;margin-bottom:6px}
 .jb-by{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:.68rem;font-weight:700;flex:none}.jb-by.cassiana,.jb-wby.cassiana{background:#b5586e}.jb-by.matthieu,.jb-wby.matthieu{background:#3d6a97}
+.jb-who{display:inline-flex;align-items:center;gap:6px;margin-left:6px}.jb-who small{color:#8a7a62}.jb-who button.jb-wby{border:0;cursor:pointer;opacity:.75}.jb-who button.jb-wby:hover{opacity:1}
 .jb-wby{font-size:.72rem;padding:2px 10px;border-radius:999px;color:#fff;margin-left:6px}
 .trip-head2{display:grid;gap:8px;margin-bottom:6px}.trip-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.trip-route{font-size:1.25rem;color:var(--ac);text-transform:capitalize}
 .trip-head2 .trip-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:8px 12px;border-radius:12px;background:var(--paper-2)}.trip-head2 .trip-info[hidden]{display:none}
@@ -3064,7 +3065,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301045"></script>
+<script src="organisation.js?v=202611301047"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
