@@ -510,7 +510,7 @@ async function sendRoadmap(rm, steps, g, force) {
   if (!url) throw new Error("L'envoi par e-mail n'est pas encore activé.");
   let key = ""; try { key = sessionStorage.getItem(INVITE_KEY_LS) || localStorage.getItem(INVITE_KEY_LS + ":keep") || ""; } catch {}
   if (!key) { key = (window.prompt("Mot de passe d'envoi :") || "").trim(); if (!key) throw new Error("Envoi annulé."); try { sessionStorage.setItem(INVITE_KEY_LS, key); } catch {} }
-  const body = JSON.stringify({ action: "roadmap", key, force: !!force, to: String(g.email || "").trim(), prenom: g.prenom || "", message: rm.message || "",
+  const body = JSON.stringify({ action: "roadmap", key, force: true, to: String(g.email || "").trim(), prenom: g.prenom || "", message: rm.message || "",
     steps: steps.map(r => ({ time: r.time || "", end_time: r.end_time || "", title: r.title || "", kind: r.kind || "", place: r.place || "", notes: r.notes || "" })) });
   let txt = "";
   try { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }); txt = await r.text(); }
