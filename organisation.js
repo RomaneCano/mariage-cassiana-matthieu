@@ -396,7 +396,7 @@ function sortRows(key, rows) {
     if (orgState.filter.gsort === "az") return by((a, b) => cmp(k(a), k(b)) || cmp(a.prenom || "", b.prenom || ""));
     return by((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0) || String(a.created_at || "").localeCompare(String(b.created_at || "")));   // ordre de la liste d'origine
   }
-  if (key === "tasks") return by((a, b) => (a.done - b.done) || String(a.due || "9999").localeCompare(String(b.due || "9999")) || String(a.title).localeCompare(String(b.title)));
+  if (key === "tasks") return by((a, b) => (statusOf(a) === "Terminé") - (statusOf(b) === "Terminé") || String(a.due || "9999").localeCompare(String(b.due || "9999")) || String(a.created_at || "").localeCompare(String(b.created_at || "")) || String(a.title).localeCompare(String(b.title), "fr"));
   if (key === "budget") return by((a, b) => CATS_BUDGET.indexOf(a.cat) - CATS_BUDGET.indexOf(b.cat) || String(a.item).localeCompare(String(b.item)));
   if (key === "vendors") return by((a, b) => { const ia = ROLES.indexOf(a.role), ib = ROLES.indexOf(b.role); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a.created_at || "").localeCompare(String(b.created_at || "")); });
   if (key === "games") { const k = t => { const [h, m] = String(t || "99:00").split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); }, mi = m => { const i = MOMENTS_GAME.indexOf(m); return i < 0 ? 99 : i; }; return by((a, b) => (!!b.chosen - !!a.chosen) || mi(a.moment) - mi(b.moment) || k(a.start_time) - k(b.start_time) || String(a.name).localeCompare(String(b.name), "fr")); }
@@ -1610,8 +1610,8 @@ function linesView(cfg) {
     it.append(headOf(r, open)); if (open) it.append(ed ? form(r) : card(r));
     return it;
   };
-  let lastG = null;
-  rows.forEach(r => { if (cfg.group) { const g = cfg.group(r); if (g !== lastG) { lastG = g; if (g) list.append(el("h3", { class: "org-grp", text: g })); } } list.append(item(r)); });
+  let lastG = null; const gc = {}; if (cfg.group) rows.forEach(r => { const g = cfg.group(r); gc[g] = (gc[g] || 0) + 1; });
+  rows.forEach(r => { if (cfg.group) { const g = cfg.group(r); if (g !== lastG) { lastG = g; if (g) list.append(el("h3", { class: "org-grp", text: g + " · " + gc[g] })); } } list.append(item(r)); });
   return list;
 }
 const tlMins = t => { if (!t) return null; const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
@@ -1623,15 +1623,17 @@ function lineCfg(key, M, rows) {
     badges: r => [r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", r.place ? el("span", { class: "gl-b" }, uic("lieu", 13), " " + r.place) : "", r.game ? el("span", { class: "gl-b" }, uic("fete", 14), " " + r.game) : "", tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : ""],
     kv: r => [["Lieu", r.place], ["Jeu / activité", r.game], ["Qui", r.who], ["Notes", r.notes]] };
   const late = r => !r.done && r.due && r.due < todayISO();
-  return { key, M, rows, titleKey: "title", skip: ["status"], color: r => late(r) ? "#b3402f" : statusOf(r) === "Terminé" ? "#3f7d3a" : statusOf(r) === "En cours" ? "#3d6a97" : statusOf(r) === "En attente de retour" ? "#c58a1a" : "#8a8a7a",
+  const monthOf = r => { if (statusOf(r) === "Terminé") return "Terminées"; if (!r.due) return "Sans échéance"; const d = new Date(r.due + "T12:00:00"); const m = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return m.charAt(0).toUpperCase() + m.slice(1); };
+  const rel = r => { const n = daysBetween(todayISO(), r.due); return n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n > 1 ? (n <= 60 ? "dans " + n + " j" : "dans " + Math.round(n / 30) + " mois") : n === -1 ? "hier" : "il y a " + Math.abs(n) + " j"; };
+  return { key, M, rows, titleKey: "title", skip: ["status"], group: monthOf, color: r => late(r) ? "#b3402f" : statusOf(r) === "Terminé" ? "#3f7d3a" : statusOf(r) === "En cours" ? "#3d6a97" : statusOf(r) === "En attente de retour" ? "#c58a1a" : "#8a8a7a",
     cls: r => "tk-" + (late(r) ? "late" : statusOf(r) === "Terminé" ? "done" : statusOf(r) === "En cours" ? "run" : statusOf(r) === "En attente de retour" ? "wait" : "todo"),
     patch: (r, p) => { const q = { ...p }; if ("done" in q) q.status = q.done ? "Terminé" : (statusOf(r) === "Terminé" ? "À faire" : statusOf(r)); if ("status" in q) q.done = q.status === "Terminé"; return q; },
     lead: (r, upd) => { const cb = el("input", { type: "checkbox", "aria-label": "Fait" }); cb.checked = statusOf(r) === "Terminé"; cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", () => upd(r, { done: cb.checked })); return el("span", { class: "ln-check" }, cb); },
     title: r => el("b", { class: "ln-title" + (statusOf(r) === "Terminé" ? " done" : ""), text: r.title || "—" }),
-    badges: r => [r.cat ? el("span", { class: "gl-b", text: r.cat }) : "", r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, "pour le " + frDate(r.due)) : "", r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : ""],
+    badges: r => [r.cat ? el("span", { class: "gl-b", text: r.cat }) : "", r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, uic("calendrier", 14), " " + frDate(r.due) + (statusOf(r) === "Terminé" ? "" : " · " + rel(r))) : "", r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : ""],
     pill: r => ({ text: late(r) ? "En retard" : statusOf(r), color: late(r) ? "#b3402f" : null }),
-    quick: (r, upd) => el("div", {}, el("span", { class: "gl-ql", text: "Avancement" }), el("div", { class: "gl-seg" }, ...STATUS_TASK.map(st => el("button", { type: "button", class: "gl-sb" + (statusOf(r) === st ? " on" : ""), style: "--c:" + ({ "À faire": "#8a8a7a", "En cours": "#3d6a97", "En attente de retour": "#c58a1a", "Terminé": "#3f7d3a" }[st]), text: st, onclick: () => upd(r, { status: st }) })))),
-    kv: r => [["Échéance", r.due ? frDate(r.due) : ""], ["Qui", r.who], ["Catégorie", r.cat], ["Notes", r.notes]] };
+    quick: (r, upd) => el("div", { class: "tk-quick" }, el("div", {}, el("span", { class: "gl-ql", text: "Échéance" }), (() => { const d = el("input", { type: "date", "aria-label": "Échéance", class: "tk-date" }); d.value = r.due || ""; d.addEventListener("change", async () => { try { await orgStore.update(M.table, r.id, { due: d.value || null }); r.due = d.value || null; renderOrg("tasks"); } catch (e) { showToast(orgErr(e)); } }); return d; })()), el("div", {}, el("span", { class: "gl-ql", text: "Avancement" }), el("div", { class: "gl-seg" }, ...STATUS_TASK.map(st => el("button", { type: "button", class: "gl-sb" + (statusOf(r) === st ? " on" : ""), style: "--c:" + ({ "À faire": "#8a8a7a", "En cours": "#3d6a97", "En attente de retour": "#c58a1a", "Terminé": "#3f7d3a" }[st]), text: st, onclick: () => upd(r, { status: st }) }))))),
+    kv: r => [["Qui", r.who], ["Catégorie", r.cat], ["Notes", r.notes]] };
 }
 /* Petite image du produit quand un lien est renseigné (image de la page, via le service d'aperçu Microlink ; masquée si indisponible) */
 function decoThumb(r) {
