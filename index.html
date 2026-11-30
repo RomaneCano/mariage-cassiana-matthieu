@@ -776,7 +776,7 @@ details.org-card>summary.org-sum-row{padding:5px 10px 5px 26px;min-height:0;font
 .ibtn .ico,.gl-chip .ico,.gl-b .ico,.gl-sb .ico,.btn .ico,.af-links .ico,.lnk-btn .ico,.plan-tab .ico{display:inline-flex;vertical-align:-3px;color:currentColor}
 .ibtn .ico .ln,.gl-chip .ico .ln,.gl-b .ico .ln,.gl-sb .ico .ln,.btn .ico .ln,.af-links .ico .ln,.lnk-btn .ico .ln,.plan-tab .ico .ln{stroke-width:4.6}
 .ibtn .ico .dot,.gl-b .ico .dot{fill:currentColor}
-.gl-b.kid{color:#3d6a97}.gl-b.alg{color:#8a5a14}.gl-b.chk{color:#7a4f96}
+.gl-b.kid{color:#3d6a97;padding:0 6px}.gl-b.kid .ico .ln{stroke-width:5.6}.gl-b.alg{color:#8a5a14}.gl-b.chk{color:#7a4f96}
 .gl-chip .ico{margin-right:1px}
 /* Lignes Jour J et Tâches */
 .ln-item{background:var(--paper-2);background:color-mix(in srgb,var(--c) 11%,#fbf8f0)}
@@ -2592,7 +2592,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300805"></script>
+<script src="organisation.js?v=202611300807"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

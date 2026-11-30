@@ -1506,7 +1506,7 @@ function guestsView(rows) {
     const it = el("div", { class: "gl-item st-" + st + (open ? " open" : ""), "data-rid": r.id, style: "--c:" + G_COL[st] });
     const nameEl = el("div", { class: "gl-name" }, el("b", { text: r.prenom || "—" }), " ", el("span", { text: (r.nom || "").toUpperCase() }));
     const badges = el("div", { class: "gl-badges" });
-    if (guestKid(r)) badges.append(el("span", { class: "gl-b kid", title: "Enfant" + (r.age ? " (" + r.age + ")" : "") }, uic("enfant", 16)));
+    if (guestKid(r)) badges.append(el("span", { class: "gl-b kid", title: "Enfant" + (r.age ? " (" + r.age + ")" : "") }, uic("enfant", 20)));
     if (r.allergie && r.allergie.trim()) badges.append(el("span", { class: "gl-b alg", title: "Allergie : " + r.allergie.trim() }, uic("allergie", 14), " " + (r.allergie.trim().length > 16 ? r.allergie.trim().slice(0, 15) + "…" : r.allergie.trim())));
     if (r.presence_mairie) badges.append(el("span", { class: "gl-b mai", style: "--c:" + G_COL[r.presence_mairie], title: "Mairie : " + (G_LAB[r.presence_mairie] || "") }, uic("mairie", 15), " Mairie"));
     if (r.envoi) badges.append(el("span", { class: "gl-b env" + (r.invite_sent_at ? " sent" : ""), title: r.envoi + (r.invite_sent_at ? " : envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : " : pas encore envoyée") }, uic(G_ENVOI[r.envoi] || "courrier", 15), r.invite_sent_at ? " ✓" : ""));
@@ -2266,7 +2266,7 @@ Object.assign(ICONS, {
   "ui-tri": '<path d="M20 48V16M11 25l9-9 9 9" class="ln"/><path d="M44 16v32M35 39l9 9 9-9" class="ln"/>',
   "ui-annuler": '<path d="M18 26h24a13 13 0 0 1 0 26H24" class="ln"/><path d="M28 14L16 26l12 12" class="ln"/>',
   "ui-sortie": '<path d="M28 12H14v40h14" class="ln"/><path d="M38 22l12 10-12 10M50 32H24" class="ln"/>',
-  "ui-enfant": '<circle cx="32" cy="32" r="21" class="ln"/><path d="M24 40c4 6 12 6 16 0" class="ln"/><circle cx="25" cy="27" r="1.8" class="dot"/><circle cx="39" cy="27" r="1.8" class="dot"/>',
+  "ui-enfant": '<path d="M28 15v-4a4 4 0 0 1 8 0v4" class="ln"/><path d="M23 15h18v7H23z" class="ln"/><path d="M26 22h12v31a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z" class="ln"/><path d="M26 31h6M26 39h6M26 47h6" class="ln"/>',
   "ui-allergie": '<path d="M32 10L57 52H7z" class="ln"/><path d="M32 26v13" class="ln"/><circle cx="32" cy="46" r="1.8" class="dot"/>',
   "ui-mairie": '<path d="M7 25L32 10l25 15z" class="ln"/><path d="M14 25v22M26 25v22M38 25v22M50 25v22M9 52h46" class="ln"/>',
   "ui-courrier": '<rect x="8" y="15" width="48" height="34" rx="4" class="ln"/><path d="M8 19l24 18 24-18" class="ln"/>',
