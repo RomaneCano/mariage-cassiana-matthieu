@@ -1313,7 +1313,7 @@ function gamesBoard(rows, mode) {
     const col = el("div", { class: "gb-col2", style: "--c:" + c }, el("div", { class: "gb-head2" }, el("span", { class: "gb-mi" }, uic(MOM_ICO[m] || "idee", 20)), el("b", { text: m || "À placer dans la journée" }), el("span", { class: "gb-sum", text: list.length + " jeu" + (list.length > 1 ? "x" : "") + (mins ? " · " + mins + " min" : "") })));
     list.forEach(r => col.append(el("div", { class: "gb-card" + (r.ready ? " ready" : "") },
       (() => { const b = el("button", { type: "button", class: "gb-tile" + (r.start_time ? "" : " empty"), title: r.start_time ? "Changer l'heure" : "Choisir l'heure de ce jeu dans la journée" }, r.start_time ? hm(r.start_time) : [uic("calendrier", 14), " Choisir l'heure"]);
-        b.addEventListener("click", () => { const i = el("input", { type: "time", class: "gb-time-in", "aria-label": "Heure de début" }); i.value = r.start_time ? String(r.start_time).slice(0, 5) : ""; b.replaceWith(i); i.focus(); let tm = null; const save = async () => { clearTimeout(tm); if (!i.value && !r.start_time) { renderOrg("games"); return; } try { await orgStore.update("org_games", r.id, { start_time: i.value || null }); renderOrg("games"); } catch (e) { showToast(orgErr(e)); } }; i.addEventListener("change", () => { clearTimeout(tm); tm = setTimeout(save, 1200); }); i.addEventListener("blur", save); });
+        b.addEventListener("click", () => { const i = el("input", { type: "time", class: "gb-time-in", "aria-label": "Heure de début" }); i.value = r.start_time ? String(r.start_time).slice(0, 5) : ""; b.replaceWith(i); i.focus(); let tm = null; const save = async () => { clearTimeout(tm); if (!i.value && !r.start_time) { renderOrg("games"); return; } try { await orgStore.update("org_games", r.id, { start_time: i.value || null }); if (i.value) { const tl0 = (await orgStore.list("org_timeline")).filter(x => !x.roadmap_id && gamesOf(x).includes(r.name)); if (tl0.length) { const stp = tl0[0], dur = gamesOf(stp).length === 1 && stp.end_time && stp.time ? null : null; await remote.from("org_timeline").update({ time: i.value, end_time: stp.end_time && stp.time ? addMin(i.value, (() => { const [h1, m1] = String(stp.time).split(":").map(Number), [h2, m2] = String(stp.end_time).split(":").map(Number); return Math.max(0, (h2 * 60 + m2) - (h1 * 60 + m1)); })()) : stp.end_time }).eq("id", stp.id); } else await syncGamesTimeline({ gameId: r.id }); } renderOrg("games"); } catch (e) { showToast(orgErr(e)); } }; i.addEventListener("change", () => { clearTimeout(tm); tm = setTimeout(save, 1200); }); i.addEventListener("blur", save); });
         return b; })(),
       el("div", { class: "gb-body" },
         el("b", { class: "gb-name", text: r.name }),
@@ -1857,6 +1857,30 @@ function tasksCalendar(rows, M) {
   const none = rows.filter(r => !r.due).length; if (none) box.append(el("p", { class: "hint", text: none + " tâche" + (none > 1 ? "s" : "") + " sans échéance (visibles dans la vue liste)." }));
   return box;
 }
+/* Synchronisation Jeux <-> Jour J : l'heure d'un jeu placé dans une étape est reprise dans l'onglet Jeux ; un jeu avec une heure est ajouté au Jour J */
+const addMin = (t, m) => { const [h, mi] = String(t).split(":").map(Number); const x = ((h * 60 + (mi || 0) + m) % 1440 + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
+async function syncGamesTimeline(opts) {
+  opts = opts || {}; let games, tl;
+  try { games = await orgStore.list("org_games"); tl = (await orgStore.list("org_timeline")).filter(r => !r.roadmap_id); } catch { return 0; }
+  const migrate = opts.migrate; let n = 0;
+  for (const g of games.filter(x => x.chosen && x.name)) {
+    const placed = tl.filter(r => gamesOf(r).includes(g.name)).sort((a, b) => String(a.time || "99").localeCompare(String(b.time || "99")));
+    if (placed.length) {   // Jour J -> Jeux
+      const st = placed[0], patch = {};
+      if (st.time && String(g.start_time || "").slice(0, 5) !== String(st.time).slice(0, 5)) patch.start_time = st.time;
+      if (!g.duration && st.time && st.end_time) { const d = (a, b) => { const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number); return (h2 * 60 + m2) - (h1 * 60 + m1); }; const dd = d(String(st.time).slice(0, 5), String(st.end_time).slice(0, 5)); if (dd > 0 && placed.length === 1 && gamesOf(st).length === 1) patch.duration = dd; }
+      if (Object.keys(patch).length) { try { await remote.from("org_games").update(patch).eq("id", g.id); Object.assign(g, patch); n++; } catch {} }
+    } else if (g.start_time && (migrate || opts.gameId === g.id)) {   // Jeux -> Jour J
+      const t = String(g.start_time).slice(0, 5), same = tl.find(r => String(r.time || "").slice(0, 5) === t);
+      try {
+        if (same) { const list = [...gamesOf(same), g.name]; await remote.from("org_timeline").update({ game: list.join(GSEP) }).eq("id", same.id); same.game = list.join(GSEP); }
+        else { const [row] = await orgStore.insert("org_timeline", { time: t, end_time: g.duration ? addMin(t, Number(g.duration)) : null, title: g.name, kind: "Jeu / animation", place: g.place || null, game: g.name }); tl.push(row); }
+        n++;
+      } catch {}
+    }
+  }
+  return n;
+}
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_map";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
@@ -1880,6 +1904,12 @@ async function renderOrgInner(key) {
       const hit = AFTER_TPL.find(t => norm(t[1]) === norm(r.title) && /^https:/.test(t[2])); if (!hit) continue;
       try { const { error } = await remote.from(M.table).update({ link: hit[2] }).eq("id", r.id); if (!error) r.link = hit[2]; } catch {}
     }
+  }
+  if (key === "games" || key === "timeline") {
+    let mig = false; try { mig = (await store.getSetting("games_tl_v1")) !== "1"; } catch {}
+    const n = await syncGamesTimeline({ migrate: mig }); if (mig) { try { await store.setSetting("games_tl_v1", "1"); } catch {} }
+    if (tok !== orgTok) return;
+    if (n && key === "games") { try { rows = sortRows(key, await orgStore.list(M.table)); } catch {} } else if (n && key === "timeline") { try { rows = await orgStore.list(M.table); } catch {} }
   }
   let planCtx = null;
   if (key === "seating") {   // plusieurs plans de tables : on n'affiche que les tables du plan choisi
