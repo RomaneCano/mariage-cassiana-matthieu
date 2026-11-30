@@ -1025,6 +1025,9 @@ body.editing .mk{outline:0!important;background:none}
 body.editing{padding-bottom:110px}
 body.editing #org-fab{display:none!important}
 .dc-th{display:inline-flex;flex:none}.dc-thumb.ph{display:inline-grid!important;place-items:center;color:#9a947a;background:#f4efdf!important;border:1px dashed #cfc8ac!important}
+#ed-weight,label.ed-f:has(#ed-weight){display:none}
+.ln-item .ln-title{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+.ln-item .slotw{overflow:visible}.ln-item .gl-b{white-space:nowrap}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2474,7 +2477,7 @@ function showToast(text){
 // Les textes modifiés sont stockés dans la table « textes » et remplacent l'original à l'affichage.
 const TEXT_SEL = "h1,h2,h3,p,summary,small,em,b,li,legend,.when span,.lg-n";
 const TEXT_SKIP = ".tabs,#songs,.foot,#rsvp-form,#rsvp-store,.pk,.palette,.msg,.btn";
-const CE = (() => { const d = document.createElement("div"); d.contentEditable = "plaintext-only"; return d.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
+const CE = "true";   // éditeur de texte riche : gras, couleur, police… sur la sélection ou sur ce qu'on va écrire
 let texts = {}, editing = false, editorAllowed = false, lastEd = null;
 const EMPTY = "\u2205";   // valeur enregistrée quand les mariés suppriment complètement un texte
 const hashKey = t => { let h = 5381; for (const c of t) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return "t" + h.toString(36); };
@@ -2561,7 +2564,7 @@ function prepareTexts(root = $("#public")){
     if (n.closest(TEXT_SKIP) || !isLeaf(n)) return;
     const raw = n.textContent, txt = raw.trim().replace(/\s+/g, " "); if (!txt) return;
     if (!n.dataset.orig) { n.dataset.orig = txt; n.dataset.key = hashKey(txt); n.dataset.ed = "1"; [n.dataset.pre, n.dataset.post] = wsOf(raw).map(x => x.replace(/\s+/g, " ")); }
-    if (n !== document.activeElement) { const v0 = texts[n.dataset.key], v = (v0 != null && !/https?:\/\//i.test(v0)) ? v0 : null; const val = v === EMPTY ? "" : (v != null ? v : n.dataset.orig); n.textContent = n.dataset.pre + val + n.dataset.post; n.toggleAttribute("data-empty", v === EMPTY); renderMarks(n, val); }
+    if (n !== document.activeElement) { const v0 = texts[n.dataset.key], v = (v0 != null && !/https?:\/\//i.test(v0)) ? v0 : null; const val = v === EMPTY ? "" : (v != null ? v : n.dataset.orig); const hh = texts["h_" + n.dataset.key]; if (hh && v !== EMPTY && v != null) n.innerHTML = n.dataset.pre + sanitizeRich(hh) + n.dataset.post; else { n.textContent = n.dataset.pre + val + n.dataset.post; renderMarks(n, val); } n.toggleAttribute("data-empty", v === EMPTY); }
     applyStyle(n, getStyle(n.dataset.key));
     if (editing) n.setAttribute("contenteditable", CE);
   });
@@ -2577,19 +2580,20 @@ function setEditing(on){
 
 /* Texte réellement saisi (sans les majuscules ou autres effets d'affichage du CSS) */
 function domText(n){ let t = ""; n.childNodes.forEach(c => { if (c.nodeType === 3) t += c.data; else if (c.nodeName === "BR") t += "\n"; else if (/^(DIV|P)$/.test(c.nodeName)) { if (t && !t.endsWith("\n")) t += "\n"; t += domText(c); } else t += domText(c); }); return t; }
-async function saveText(n){
+async function saveText(n, keepFocus){
   const key = n.dataset.key, cur = texts[key] != null ? (texts[key] === EMPTY ? "" : texts[key]) : n.dataset.orig;
-  // espaces multiples réduits, mais les retours à la ligne saisis sont conservés
   const v = domText(n).replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  const marks = collectMarks(n), mj = marks.length ? JSON.stringify(marks) : "", markChanged = mj !== (texts["m_" + key] || "");
-  const show = val => { n.textContent = n.dataset.pre + val + n.dataset.post; n.toggleAttribute("data-empty", !val); renderMarks(n, val); };
-  if (v === cur && !markChanged) { if (n.textContent !== n.dataset.pre + cur + n.dataset.post) show(cur); return; }
+  const html = v ? sanitizeRich(n.innerHTML.replace(/\u00a0/g, " ")) : "", rich = hasRich(html) ? html : "", curRich = texts["h_" + key] || "";
+  const show = val => { if (keepFocus) return; if (rich && val === v) n.innerHTML = n.dataset.pre + sanitizeRich(rich) + n.dataset.post; else { n.textContent = n.dataset.pre + val + n.dataset.post; renderMarks(n, val); } n.toggleAttribute("data-empty", !val); };
+  if (v === cur && rich === curRich) { if (!keepFocus && !rich && n.textContent !== n.dataset.pre + cur + n.dataset.post) show(cur); return; }
   if (/https?:\/\//i.test(v)) { show(cur); showToast("Les liens ne peuvent pas être collés dans un texte. Le texte d'origine est conservé."); setStatus(false, "Lien refusé dans le texte"); return; }
   try {
     if (v !== cur) { if (v === n.dataset.orig) { await store.deleteText(key); delete texts[key]; } else { const sv = v || EMPTY; await store.setText(key, sv); texts[key] = sv; } }
-    if (markChanged && v) { if (mj) { await store.setText("m_" + key, mj); texts["m_" + key] = mj; } else { await store.deleteText("m_" + key); delete texts["m_" + key]; } }
-    show(v); prepareTexts(); showToast("Enregistré"); setStatus(true, "Texte enregistré à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
-  } catch (e) { show(cur); const why = explainErr(e); showToast("Non enregistré : " + why); setStatus(false, "Non enregistré : " + why); }
+    if (rich !== curRich) { if (rich) { await store.setText("h_" + key, rich); texts["h_" + key] = rich; } else { await store.deleteText("h_" + key); delete texts["h_" + key]; } }
+    if (texts["m_" + key] != null) { await store.deleteText("m_" + key); delete texts["m_" + key]; }   // anciennes mises en forme par passage : désormais incluses dans le texte
+    if (!keepFocus) { show(v); prepareTexts(); }
+    showToast("Enregistré"); setStatus(true, "Texte enregistré à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
+  } catch (e) { if (!keepFocus) show(cur); const why = explainErr(e); showToast("Non enregistré : " + why); setStatus(false, "Non enregistré : " + why); }
 }
 
 /* --- Explication claire des erreurs d'enregistrement --- */
@@ -2614,6 +2618,74 @@ function setStatus(ok, text){
 /* --- Barre d'outils de mise en forme --- */
 let saveTimer = null;
 const hexOf = rgb => { const m = (rgb || "").match(/\d+/g); return m ? "#" + m.slice(0, 3).map(x => (+x).toString(16).padStart(2, "0")).join("") : "#4f5020"; };
+
+/* ---- Éditeur riche : le texte mis en forme est enregistré en HTML nettoyé (seuls quelques styles sûrs sont conservés) ---- */
+const SAFE_COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s,.%]+\))$/i;
+function sanitizeRich(html){
+  const src = document.createElement("template"); src.innerHTML = String(html || "");
+  const out = document.createElement("div");
+  const styleOf = e => {
+    const s = e.style, o = {}, tag = e.tagName;
+    if (tag === "B" || tag === "STRONG") o["font-weight"] = "700";
+    if (tag === "I" || tag === "EM") o["font-style"] = "italic";
+    if (tag === "U") o["text-decoration"] = "underline";
+    if (tag === "FONT" && SAFE_COLOR.test(e.getAttribute("color") || "")) o.color = e.getAttribute("color");
+    if (SAFE_COLOR.test(s.color || "")) o.color = s.color;
+    const w = s.fontWeight; if (w && (/^[1-9]00$/.test(w) || w === "bold")) o["font-weight"] = w === "bold" ? "700" : w;
+    if (s.fontStyle === "italic") o["font-style"] = "italic";
+    if ((s.textDecorationLine || s.textDecoration || "").includes("underline")) o["text-decoration"] = "underline";
+    if (/^-?[\d.]+px$/.test(s.letterSpacing || "")) o["letter-spacing"] = s.letterSpacing;
+    if (/^\d+(\.\d+)?%$/.test(s.fontSize || "")) o["font-size"] = s.fontSize;
+    const ff = s.fontFamily || ""; const f = FONTS.find(x => ff.replace(/["']/g, "").includes(x.n)); if (f) o["font-family"] = '"' + f.n + '", ' + f.fb;
+    return o;
+  };
+  const walk = (node, into) => {
+    node.childNodes.forEach(c => {
+      if (c.nodeType === 3) { into.append(document.createTextNode(c.data)); return; }
+      if (c.nodeType !== 1) return;
+      const tag = c.tagName;
+      if (tag === "BR") { into.append(document.createTextNode("\n")); return; }
+      if (/^(DIV|P)$/.test(tag)) { if (into.lastChild && !/\n$/.test(into.lastChild.textContent || "")) into.append(document.createTextNode("\n")); walk(c, into); return; }
+      const o = styleOf(c);
+      if (/^(SPAN|B|STRONG|I|EM|U|FONT)$/.test(tag) && Object.keys(o).length) { const sp = document.createElement("span"); sp.className = "mk"; Object.entries(o).forEach(([k, v]) => sp.style.setProperty(k, v)); walk(c, sp); into.append(sp); }
+      else walk(c, into);
+    });
+  };
+  walk(src.content, out);
+  out.querySelectorAll("span.mk:empty").forEach(x => x.remove());
+  return out.innerHTML.replace(/\n{3,}/g, "\n\n").trim();
+}
+const hasRich = h => /<span/.test(h || "");
+let lastRange = null;
+function withSel(fn){
+  const n = lastEd; if (!n) return;
+  n.focus({ preventScroll: true });
+  if (lastRange && n.contains(lastRange.commonAncestorContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(lastRange); }
+  document.execCommand("styleWithCSS", false, true);
+  fn(n);
+  const s = getSelection(); if (s.rangeCount) lastRange = s.getRangeAt(0).cloneRange();
+  scheduleRichSave(n); refreshToolState();
+}
+let richTimer = null;
+function scheduleRichSave(n){ clearTimeout(richTimer); richTimer = setTimeout(() => saveText(n, true), 700); }
+/* applique un style en ligne (taille, interligne…) à la sélection ou au texte à venir, via le « fontSize » du navigateur détourné */
+function wrapSel(props){
+  withSel(n => {
+    document.execCommand("fontSize", false, "7");
+    n.querySelectorAll('font[size="7"],span[style*="xxx-large"],span[style*="-webkit-xxx-large"]').forEach(f => {
+      const sp = document.createElement("span"); sp.className = "mk";
+      while (f.firstChild) sp.append(f.firstChild);
+      Object.entries(props).forEach(([k, v]) => sp.style.setProperty(k, v));
+      f.replaceWith(sp);
+    });
+  });
+}
+function refreshToolState(){
+  try {
+    ["bold", "italic", "underline"].forEach((c, i) => { const b = document.querySelector('[data-st="' + "biu"[i] + '"]'); if (b) b.setAttribute("aria-pressed", String(document.queryCommandState(c))); });
+    const col = document.queryCommandValue("foreColor"); const m = /rgb\((\d+), (\d+), (\d+)/.exec(col || ""); if (m) $("#ed-color").value = "#" + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, "0")).join("");
+  } catch {}
+}
 function setTarget(n){
   if (lastEd) lastEd.classList.remove("ed-active");
   lastEd = n; n.classList.add("ed-active");
@@ -2681,20 +2753,13 @@ function syncTools(st){
   $("#ed-ls").value = st.ls || 0;
 }
 document.addEventListener("selectionchange", () => {
-  if (!editing || rebuilding) return;
+  if (!editing) return;
   const sel = getSelection(); if (!sel.rangeCount) return;
   const r = sel.getRangeAt(0), node = r.commonAncestorContainer, host = (node.nodeType === 3 ? node.parentElement : node).closest && (node.nodeType === 3 ? node.parentElement : node).closest("[data-ed]");
   if (!host) return;
-  if (r.collapsed) { if (document.activeElement === host) { wordSel = null; if (host === lastEd) $("#ed-target").textContent = "Paragraphe : « " + host.textContent.trim().slice(0, 40) + "… »"; } return; }
-  const pr = document.createRange(); pr.selectNodeContents(host); pr.setEnd(r.startContainer, r.startOffset);
-  const a = pr.toString().length, txt = r.toString();
-  let wa = a, wb = a + txt.length; const full = host.textContent;   // la sélection est étendue aux mots entiers : plus de lettres isolées stylées
-  while (wa > 0 && /[\p{L}\p{N}'’-]/u.test(full[wa - 1]) && /[\p{L}\p{N}'’-]/u.test(full[wa] || "")) wa--;
-  while (wb < full.length && /[\p{L}\p{N}'’-]/u.test(full[wb]) && /[\p{L}\p{N}'’-]/u.test(full[wb - 1] || "")) wb++;
-  while (wa < wb && /\s/.test(full[wa])) wa++; while (wb > wa && /\s/.test(full[wb - 1])) wb--;
-  wordSel = { n: host, a: wa, b: wb };
-  $("#ed-target").textContent = "Mots sélectionnés : « " + full.slice(wa, wb).slice(0, 40) + " »";
-  syncTools({ ...getStyle(host.dataset.key), ...segStyleAt(host, a) });
+  lastRange = r.cloneRange();
+  $("#ed-target").textContent = r.collapsed ? "Curseur dans : « " + host.textContent.trim().slice(0, 36) + "… »" : "Sélection : « " + r.toString().slice(0, 40) + " »";
+  refreshToolState();
 });
 
 function patchStyle(patch){
@@ -2715,18 +2780,18 @@ function patchStyle(patch){
 function bindStyler(){
   const sel = $("#ed-font");
   sel.append(el("option",{value:"",text:"Police d'origine"}), ...FONTS.map(f => el("option",{value:f.n,text:f.n})));
-  sel.addEventListener("change", () => { ensureFont(sel.value); patchStyle({ ff: sel.value }); });
-  $("#ed-size").addEventListener("input", e => { $("#ed-size-o").textContent = e.target.value + "%"; patchStyle({ z: +e.target.value }); });
-  $("#ed-weight").addEventListener("change", e => patchStyle({ fw: e.target.value ? +e.target.value : null }));
-  $("#ed-ls").addEventListener("input", e => patchStyle({ ls: +e.target.value }));
-  $("#ed-color").addEventListener("input", e => patchStyle({ c: e.target.value }));
-  document.querySelectorAll(".sw").forEach(b => b.addEventListener("click", () => { $("#ed-color").value = b.dataset.c; patchStyle({ c: b.dataset.c }); }));
+  // les boutons ne prennent pas le focus : la sélection du texte reste intacte
+  $("#edit-bar").addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });
+  sel.addEventListener("change", () => { if (!sel.value) return; ensureFont(sel.value); withSel(() => document.execCommand("fontName", false, sel.value)); });
+  $("#ed-size").addEventListener("input", e => { $("#ed-size-o").textContent = e.target.value + "%"; });
+  $("#ed-size").addEventListener("change", e => wrapSel({ "font-size": e.target.value + "%" }));
+  $("#ed-ls").addEventListener("change", e => wrapSel({ "letter-spacing": (+e.target.value) + "px" }));
+  $("#ed-color").addEventListener("input", e => { const v = e.target.value; withSel(() => document.execCommand("foreColor", false, v)); });
+  document.querySelectorAll(".sw").forEach(b => b.addEventListener("click", () => { $("#ed-color").value = b.dataset.c; withSel(() => document.execCommand("foreColor", false, b.dataset.c)); }));
   document.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => {
-    const k = b.dataset.st, on = b.getAttribute("aria-pressed") !== "true";
-    b.setAttribute("aria-pressed", String(on));
-    const patch = { [k]: on };
-    if (k === "b") { patch.fw = null; $("#ed-weight").value = ""; }
-    patchStyle(patch);
+    const k = b.dataset.st;
+    if (k === "up") { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); patchStyle({ up: on }); return; }
+    withSel(() => document.execCommand({ b: "bold", i: "italic", u: "underline" }[k]));
   }));
   document.querySelectorAll("[data-al]").forEach(b => b.addEventListener("click", () => {
     const same = b.getAttribute("aria-pressed") === "true";
@@ -2781,6 +2846,8 @@ function bindEditor(){
     if (ev.key === " " || ev.key === "Spacebar") { ev.preventDefault(); document.execCommand("insertText", false, " "); }
     else if (ev.key === "Enter") { ev.preventDefault(); document.execCommand("insertText", false, "\n"); }
   });
+  document.addEventListener("paste", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (!editing || !n) return; ev.preventDefault(); const txt = (ev.clipboardData || window.clipboardData).getData("text/plain").replace(/https?:\/\/\S+/g, ""); document.execCommand("insertText", false, txt);
+  });
   // Glisser-déposer interdit pendant la modification (il collait l'adresse d'un bouton dans le texte)
   document.addEventListener("dragstart", ev => { if (editing) ev.preventDefault(); });
   document.addEventListener("drop", ev => { if (editing) ev.preventDefault(); });
@@ -2795,6 +2862,7 @@ function bindEditor(){
       await store.deleteText(k); delete texts[k];
       if (texts["s_" + k] != null) { await store.deleteText("s_" + k); delete texts["s_" + k]; }
       if (texts["m_" + k] != null) { await store.deleteText("m_" + k); delete texts["m_" + k]; }
+      if (texts["h_" + k] != null) { await store.deleteText("h_" + k); delete texts["h_" + k]; }
       wordSel = null; lastEd.dataset.orig && (lastEd.textContent = lastEd.dataset.pre + lastEd.dataset.orig + lastEd.dataset.post); lastEd.removeAttribute("data-empty");
       applyStyle(lastEd, {}); prepareTexts(); setTarget(lastEd); showToast("Texte et mise en forme d'origine rétablis.");
     }
@@ -2833,7 +2901,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300941"></script>
+<script src="organisation.js?v=202611300943"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
