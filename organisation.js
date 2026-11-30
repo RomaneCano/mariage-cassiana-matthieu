@@ -366,7 +366,7 @@ document.addEventListener("click", closeAddPanels);
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeAddPanels(null); });
 const orgStore = {
   async list(t) { const { data, error } = await remote.from(t).select("*"); if (error) throw error; return data || []; },
-  async insert(t, rows) { if (t === "org_tables") histPush(); if (t === "org_guests") scheduleSheetSync(); const { data, error } = await remote.from(t).insert(rows).select(); if (error) throw error; if (!data || !data.length) throw { code: "42501", message: "row-level security" }; if (gCan()) gRecord({ k: "delete", t, ids: data.map(r => r.id) }); return data; },
+  async insert(t, rows) { if (t === "org_trip" && orgState.tripId) rows = Array.isArray(rows) ? rows.map(x => ({ ...x, trip_id: orgState.tripId })) : { ...rows, trip_id: orgState.tripId }; if (t === "org_tables") histPush(); if (t === "org_guests") scheduleSheetSync(); const { data, error } = await remote.from(t).insert(rows).select(); if (error) throw error; if (!data || !data.length) throw { code: "42501", message: "row-level security" }; if (gCan()) gRecord({ k: "delete", t, ids: data.map(r => r.id) }); return data; },
   async update(t, id, patch) { if (t === "org_tables") histPush(); if (t === "org_guests") scheduleSheetSync(); const old = gCan() ? await gOld(t, id) : null; const { data, error } = await remote.from(t).update(patch).eq("id", id).select(); if (error) throw error; if (!data || !data.length) throw { code: "42501", message: "row-level security" }; if (old && Object.keys(patch).some(c => String(old[c] ?? "") !== String(patch[c] ?? ""))) gRecord({ k: "update", t, id, patch: Object.fromEntries(Object.keys(patch).map(c => [c, old[c] === undefined ? null : old[c]])) }); },
   async remove(t, id) { if (t === "org_tables") histPush(); const old = gCan() ? await gOld(t, id) : null; const { error } = await remote.from(t).delete().eq("id", id); if (error) throw error; if (old) gRecord({ k: "insert", t, row: old }); }
 };
@@ -944,20 +944,34 @@ function saleBoard(rows) {
 }
 async function tripHeader(key, all) {
   const g = async k => { try { return ((await store.getSetting(k)) || "").trim(); } catch { return ""; } };
-  const [dest, start, end, bud, from] = await Promise.all([g("trip_dest"), g("trip_start"), g("trip_end"), g("trip_budget"), g("trip_from")]);
+  let trips = []; try { trips = (await orgStore.list("org_trips")).sort((x, y) => (x.position || 0) - (y.position || 0) || String(x.created_at).localeCompare(String(y.created_at))); } catch {}
+  if (orgState.tripId && !trips.some(t => t.id === orgState.tripId)) orgState.tripId = null;
+  const cur = trips.find(t => t.id === orgState.tripId) || null;
+  const mainName = (await g("trip_main_name")) || "Voyage de noces";
+  const num = v => v == null ? "" : String(v);
+  const [dest, start, end, bud, from] = cur ? [num(cur.dest), num(cur.start_date), num(cur.end_date), num(cur.budget), num(cur.from_city)]
+    : await Promise.all([g("trip_dest"), g("trip_start"), g("trip_end"), g("trip_budget"), g("trip_from")]);
   tripSet = { from, dest, start, end };
   const budget = Number(String(bud).replace(",", ".")) || 0;
-  const save = async (k, v) => { try { await store.setSetting(k, v); showToast("Enregistré"); renderOrg(orgState.key); } catch (e) { showToast(orgErr(e)); } };
+  const COL = { trip_from: "from_city", trip_dest: "dest", trip_start: "start_date", trip_end: "end_date", trip_budget: "budget", trip_name: "name" };
+  const save = async (k, v) => { try {
+    if (cur) { let val = v === "" ? null : v; if (k === "trip_budget") val = val == null ? null : Number(String(val).replace(",", ".")); if (k === "trip_name" && !val) return; await orgStore.update("org_trips", cur.id, { [COL[k]]: val }); }
+    else if (k === "trip_name") { if (!v) return; await store.setSetting("trip_main_name", v); }
+    else await store.setSetting(k, v);
+    showToast("Enregistré"); renderOrg(orgState.key); } catch (e) { showToast(orgErr(e)); } };
   const fld = (label, type, val, k, ph) => { const i = el("input", { type, placeholder: ph || "", "aria-label": label, step: type === "number" ? "any" : null, min: type === "number" ? "0" : null }); i.value = val; i.addEventListener("change", () => save(k, i.value.trim())); return el("label", { class: "trip-f" }, el("span", { text: label }), i); };
+  const sheet = (id, name) => el("button", { type: "button", role: "tab", class: "plan-tab" + ((cur ? cur.id : null) === id ? " on" : ""), "aria-selected": String((cur ? cur.id : null) === id), text: name, onclick: () => { orgState.tripId = id; orgState.tripEdit = false; renderOrg(orgState.key); } });
+  const sheets = el("div", { class: "plan-tabs trip-sheets", role: "tablist", "aria-label": "Voyages" }, sheet(null, mainName), ...trips.map(t => sheet(t.id, t.name)),
+    el("button", { type: "button", class: "plan-tab plan-add", title: "Ajouter un autre voyage", "aria-label": "Ajouter un autre voyage", onclick: async () => { try { const used = new Set([mainName, ...trips.map(t => t.name)]); let n = trips.length + 2; while (used.has("Voyage " + n)) n++; const [row] = await orgStore.insert("org_trips", { name: "Voyage " + n, position: trips.length + 1 }); orgState.tripId = row.id; orgState.tripEdit = true; renderOrg(orgState.key); } catch (e) { showToast(orgErr(e)); } } }, uic("plus", 16)));
   const fr = iso => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const subtitle = [dest ? dest : "", start && end ? "du " + fr(start) + " au " + fr(end) : start ? "à partir du " + fr(start) : ""].filter(Boolean).join(" · ");
-  const info = el("div", { class: "trip-info" }, fld("Ville de départ", "text", from, "trip_from", "ex. Paris…"), fld("Destination", "text", dest, "trip_dest", "ex. Lisbonne, Japon…"), fld("Départ", "date", start, "trip_start"), fld("Retour", "date", end, "trip_end"), fld("Budget (€)", "number", bud, "trip_budget"));
+  const info = el("div", { class: "trip-info" }, fld("Ville de départ", "text", from, "trip_from", "ex. Paris…"), fld("Destination", "text", dest, "trip_dest", "ex. Lisbonne, Japon…"), fld("Départ", "date", start, "trip_start"), fld("Retour", "date", end, "trip_end"), fld("Budget (€)", "number", bud, "trip_budget"), fld("Nom de l'onglet", "text", cur ? cur.name : mainName, "trip_name", "ex. Lune de miel, Week-end Rome…"), cur ? el("button", { type: "button", class: "btn small", style: "align-self:end", text: "Supprimer ce voyage", onclick: async () => { const n = all.length; if (!window.confirm("Supprimer « " + cur.name + " » et ses " + n + " ligne(s) (réservations, étapes, valise, idées) ?")) return; try { const { error } = await remote.from("org_trips").delete().eq("id", cur.id); if (error) throw error; orgState.tripId = null; showToast("Voyage supprimé"); renderOrg(orgState.key); } catch (e) { showToast(orgErr(e)); } } }) : "");
   info.hidden = !orgState.tripEdit && !!(dest || start);
   const summary = el("div", { class: "trip-line" },
-    el("b", { class: "trip-route", text: dest ? (from ? from + " → " : "") + dest : "Notre voyage de noces" }),
+    el("b", { class: "trip-route", text: dest ? (from ? from + " → " : "") + dest : (cur ? cur.name : "Notre voyage de noces") }),
     start ? el("span", { class: "gl-b", text: "du " + fr(start) + (end ? " au " + fr(end) : "") }) : "",
     el("button", { type: "button", class: "ibtn sm", title: "Modifier destination, dates et budget", "aria-label": "Modifier le voyage", onclick: () => { orgState.tripEdit = !orgState.tripEdit; info.hidden = !orgState.tripEdit; } }, uic("crayon", 15)));
-  const head = el("div", { class: "trip-head2" }, summary, info,
+  const head = el("div", { class: "trip-head2" }, sheets, summary, info,
     el("div", { class: "plan-tabs trip-tabs", role: "tablist", "aria-label": "Voyage de noces" }, ...TRIP_VIEWS.map(([k, l]) => el("button", { type: "button", role: "tab", class: "plan-tab" + (k === key ? " on" : ""), "aria-selected": String(k === key), text: l, onclick: () => renderOrg(k) }))));
   const sum = el("div", { class: "org-sum" }), chip = (label, value, cls) => sum.append(el("div", { class: "sum-chip " + (cls || "") }, el("b", { text: value }), el("span", { text: label })));
   const books = all.filter(r => TRIP_BOOK.includes(r.kind)), days = all.filter(r => r.kind === "Étape"), todo = all.filter(r => TRIP_TODO.includes(r.kind));
@@ -1930,7 +1944,7 @@ async function renderOrgInner(key) {
     orgState.needPurge = false; orgState.purgeAt = Date.now();
     const n = await purgeAbsentSeated(); if (tok !== orgTok) return; if (n) showToast(n + " invité" + (n > 1 ? "s" : "") + " absent" + (n > 1 ? "s" : "") + " retiré" + (n > 1 ? "s" : "") + " du plan de tables");
   }
-  try { rows = await orgStore.list(M.table); if (key.startsWith("trip_")) { tripAll = rows; rows = rows.filter(M.accept); } } catch (e) { clearHost(); host.append(el("p", { class: "msg err", text: "Impossible de charger : " + explainErr(e) + " Exécutez supabase-tout-en-un.sql dans Supabase." })); return; }
+  try { rows = await orgStore.list(M.table); if (key.startsWith("trip_")) { tripAll = rows.filter(r => (r.trip_id || null) === (orgState.tripId || null)); rows = tripAll.filter(M.accept); } } catch (e) { clearHost(); host.append(el("p", { class: "msg err", text: "Impossible de charger : " + explainErr(e) + " Exécutez supabase-tout-en-un.sql dans Supabase." })); return; }
   if (tok !== orgTok) return;
   if (key === "after") {   // anciennes lignes : le lien de recherche est remplacé par la page exacte de la démarche
     for (const r of rows) {
@@ -1987,7 +2001,7 @@ async function renderOrgInner(key) {
   if (key === "trip_help") { host.append(tripHelpPanel()); return; }
   if (key === "trip_reco") { host.append(tripRecoPanel(tripAll)); return; }
   if (key === "trip_chrono") {
-    host.append(tripChrono(tripAll, (await tripHeaderStart()) || ""));
+    host.append(tripChrono(tripAll, tripSet.start || ""));
     setExport(host, () => ({ name: "voyage-chronologie", title: "Chronologie du voyage", headers: ["Date", "Heure", "Type", "Titre", "Lieu", "Prix (€)", "Lien"], rows: tripAll.filter(r => r.date).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.time || "").localeCompare(String(b.time || ""))).map(r => [frDate(r.date), r.time || "", r.kind, r.title, r.place || "", r.price == null ? "" : Number(r.price), r.link || ""]) }));
     return;
   }

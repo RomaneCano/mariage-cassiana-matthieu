@@ -684,3 +684,17 @@ end $$;
 revoke execute on function public.journal_set_by(uuid, text) from public, anon;
 grant execute on function public.journal_set_by(uuid, text) to authenticated;
 notify pgrst, 'reload schema';
+
+-- 31. Plusieurs voyages (onglets façon feuilles Excel dans « Après le mariage > Voyage »)
+create table if not exists public.org_trips (
+  id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(),
+  name text not null check (char_length(name) between 1 and 80), position int not null default 0,
+  from_city text, dest text, start_date date, end_date date, budget numeric
+);
+alter table public.org_trips enable row level security;
+drop policy if exists org_trips_admin on public.org_trips;
+create policy org_trips_admin on public.org_trips for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.org_trips from anon;
+grant select, insert, update, delete on public.org_trips to authenticated;
+alter table public.org_trip add column if not exists trip_id uuid references public.org_trips(id) on delete cascade;
+notify pgrst, 'reload schema';

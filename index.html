@@ -2020,6 +2020,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
         <button type="button" data-st="i" aria-pressed="false" title="Italique" style="font-style:italic">I</button>
         <button type="button" data-st="u" aria-pressed="false" title="Souligné" style="text-decoration:underline">U</button>
         <button type="button" data-st="up" aria-pressed="false" title="Majuscules">AA</button>
+        <button type="button" id="ed-clear" title="Retirer toute la mise en forme de ce texte (gras, italique, couleur, taille…)">✕ Style</button>
       </div></div>
     <div class="ed-f">Couleur
       <div class="ed-g ed-colors" role="group" aria-label="Couleur">
@@ -2890,6 +2891,7 @@ function withSel(fn){
   const n = lastEd; if (!n) return;
   n.focus({ preventScroll: true });
   if (lastRange && n.contains(lastRange.commonAncestorContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(lastRange); }
+  { const s0 = getSelection(); if (s0.rangeCount && s0.isCollapsed && n.textContent.trim()) { const r = document.createRange(); r.selectNodeContents(n); s0.removeAllRanges(); s0.addRange(r); } }   // curseur sans sélection : on agit sur tout le texte
   document.execCommand("styleWithCSS", false, true);
   fn(n);
   const s = getSelection(); if (s.rangeCount) lastRange = s.getRangeAt(0).cloneRange();
@@ -3022,6 +3024,14 @@ function bindStyler(){
     if (k === "up") { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on)); patchStyle({ up: on }); return; }
     withSel(() => document.execCommand({ b: "bold", i: "italic", u: "underline" }[k]));
   }));
+  $("#ed-clear").addEventListener("click", () => {
+    if (!lastEd) return showToast("Cliquez d'abord sur le texte.");
+    const n = lastEd, k = n.dataset.key;
+    withSel(() => { document.execCommand("removeFormat"); n.querySelectorAll("span.mk,font").forEach(x => { const f = document.createDocumentFragment(); while (x.firstChild) f.append(x.firstChild); x.replaceWith(f); }); });
+    wordSel = null; patchStyle({ up: null, ta: null, ls: null, ff: null, b: null, fw: null, i: null, u: null, c: null, z: null });
+    if (texts["s_" + k] != null && !Object.keys(getStyle(k)).length) { texts["s_" + k] = null; delete texts["s_" + k]; }
+    showToast("Mise en forme retirée"); refreshToolState();
+  });
   document.querySelectorAll("[data-al]").forEach(b => b.addEventListener("click", () => {
     const same = b.getAttribute("aria-pressed") === "true";
     document.querySelectorAll("[data-al]").forEach(x => x.setAttribute("aria-pressed", "false"));
@@ -3137,7 +3147,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301633"></script>
+<script src="organisation.js?v=202611301637"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
