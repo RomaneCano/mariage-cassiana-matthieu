@@ -92,7 +92,7 @@ const WHO = ["Cassiana", "Matthieu", "Les deux", "Autre"];
 
 const MOMENTS_GAME = ["Après la cérémonie", "Cocktail", "Dîner", "Soirée dansante", "Fin de soirée"];
 const TRIP_BOOK = ["Vol", "Train / bus", "Hébergement", "Location de voiture", "Activité", "Restaurant", "Assurance", "Autre réservation"], TRIP_TODO = ["À faire", "Document", "Valise"];
-const TRIP_VIEWS = [["trip_map", "Carte"], ["trip_chrono", "Chronologie"], ["trip_book", "Réservations"], ["trip_help", "Aide à réserver"], ["trip_reco", "Recommandations"], ["trip_days", "Itinéraire"], ["trip_todo", "À faire et valise"], ["trip_ideas", "Idées"]];
+const TRIP_VIEWS = [["trip_map", "Carte"], ["trip_chrono", "Chronologie"], ["trip_book", "Réservations"], ["trip_reco", "Recommandations"], ["trip_todo", "À faire et valise"], ["trip_ideas", "Idées"]];
 const AFTER_PHASES = [{ k: "j1", l: "Dès le lendemain", d: 1 }, { k: "m1", l: "Dans le mois", d: 30 }, { k: "m3", l: "Sous 3 mois", d: 90 }, { k: "an", l: "Dans l'année", d: 365 }, { k: "tard", l: "Plus tard", d: null }];
 const afterPhase = r => AFTER_PHASES.some(x => x.k === r.phase) ? r.phase : "m1";
 const CATS_AFTER = ["Papiers d'identité", "Impôts et argent", "Santé et social", "Travail", "Assurances", "Logement et contrats", "Souvenirs et remerciements", "Organisation"];
