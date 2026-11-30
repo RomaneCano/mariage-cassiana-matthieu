@@ -1132,6 +1132,17 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 .tcal-pick{display:flex;gap:6px;flex:1;justify-content:center}.tcal-pick select{width:auto;min-height:36px;padding:3px 12px;font-size:1rem;font-weight:700;color:var(--ac);background:#fff;border-radius:10px}
 .tcal-head h3{display:none}
 @media(max-width:899px){.admin-side .admin-tabs button,.side-main{white-space:normal!important}}
+/* Aujourd'hui : version apaisée (couleurs douces, moins d'informations) */
+.today-head .count{background:#4f5020!important;background-image:none!important}
+.verse-card{background:#f4efe6!important;border-top:3px solid #b9a77a!important}.verse-card .verse-text{color:var(--olive)!important}
+.td-card{background:#fbf8f0!important;border:1px solid #e6dfc9!important;border-top:3px solid var(--tc)!important;box-shadow:none}
+.td-tasks{--tc:#8fb6b3}.td-guests{--tc:#a9c4a3}
+.td-h .ico{color:#8a8470}.td-h h3{font-size:1.05rem}.td-sub{opacity:.65;font-size:.82rem;white-space:nowrap}
+.td-list{gap:2px}.td-list li{background:transparent!important;border-left:3px solid #d8d2bd!important;border-radius:0;padding:7px 10px}.td-list li.td-late{border-left-color:#c9786b!important}.td-list li.td-soon{border-left-color:#d9a76a!important}
+.td-d{background:transparent!important;color:#6d6a58!important;font-weight:600;padding:0}.td-d.late{color:#b3402f!important}.td-d.soon{color:#a8561a!important}.td-d.far{color:#3d6a97!important}
+.td-big{gap:0;margin:8px 0}.td-st{background:transparent!important;color:var(--olive)!important;border-right:1px solid #e6dfc9;border-radius:0;padding:4px 6px}.td-st:last-child{border-right:0}.td-st b{font-size:2.1rem}.td-st span{opacity:.75}
+.td-st.ok b{color:#3f7d3a}.td-st.wait b{color:#b58420}.td-st.no b{color:#b3402f}
+.td-card .vbar{height:6px}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -3011,7 +3022,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301029"></script>
+<script src="organisation.js?v=202611301030"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
