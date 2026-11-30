@@ -267,7 +267,7 @@ const TPL = {
 
 function infoTip(text) {
   const pop = el("div", { class: "info-pop", role: "note", hidden: true, text });
-  const b = el("button", { type: "button", class: "info-btn", "aria-label": "Informations d'utilisation", title: "Comment ça marche ?", text: "i", onclick: e => { e.stopPropagation(); const open = pop.hidden; document.querySelectorAll(".info-pop").forEach(x => x.hidden = true); pop.hidden = !open; } });
+  const b = el("button", { type: "button", class: "info-btn", "aria-label": "Informations d'utilisation", title: "Comment ça marche ?", text: "i", onclick: e => { e.stopPropagation(); const open = pop.hidden; document.querySelectorAll(".info-pop").forEach(x => x.hidden = true); pop.hidden = !open; if (open) { const r = e.currentTarget.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 24); Object.assign(pop.style, { position: "fixed", width: w + "px", left: Math.max(12, Math.min(r.left, window.innerWidth - w - 12)) + "px", right: "auto", top: Math.min(r.bottom + 8, window.innerHeight - 160) + "px", zIndex: "400" }); } } });
   const wrap = el("span", { class: "info-wrap" }, b, pop); wrap.pop = pop; return wrap;
 }
 document.addEventListener("click", e => { if (!e.target.closest(".info-wrap")) document.querySelectorAll(".info-pop").forEach(x => x.hidden = true); });
