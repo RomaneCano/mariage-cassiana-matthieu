@@ -1506,11 +1506,16 @@ function guestsView(rows) {
     const it = el("div", { class: "gl-item st-" + st + (open ? " open" : ""), "data-rid": r.id, style: "--c:" + G_COL[st] });
     const nameEl = el("div", { class: "gl-name" }, el("b", { text: r.prenom || "—" }), " ", el("span", { text: (r.nom || "").toUpperCase() }));
     const badges = el("div", { class: "gl-badges" });
-    if (guestKid(r)) badges.append(el("span", { class: "gl-b kid", title: "Enfant" + (r.age ? " (" + r.age + ")" : "") }, uic("enfant", 20)));
-    if (r.allergie && r.allergie.trim()) badges.append(el("span", { class: "gl-b alg", title: "Allergie : " + r.allergie.trim() }, uic("allergie", 14), " " + (r.allergie.trim().length > 16 ? r.allergie.trim().slice(0, 15) + "…" : r.allergie.trim())));
-    if (r.presence_mairie) badges.append(el("span", { class: "gl-b mai", style: "--c:" + G_COL[r.presence_mairie], title: "Mairie : " + (G_LAB[r.presence_mairie] || "") }, uic("mairie", 15), " Mairie"));
-    if (r.envoi) badges.append(el("span", { class: "gl-b env" + (r.invite_sent_at ? " sent" : ""), title: r.envoi + (r.invite_sent_at ? " : envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : " : pas encore envoyée") }, uic(G_ENVOI[r.envoi] || "courrier", 15), r.invite_sent_at ? " ✓" : ""));
-    if (r.a_verifier) badges.append(el("span", { class: "gl-b chk", title: "Réponse reçue du site, à vérifier" }, uic("question", 14), " À vérifier"));
+    // emplacements fixes (toujours dans le même ordre) : invitation, allergie, enfant, mairie, à vérifier
+    const slot = n => el("span", { class: "gl-slot" }, n || "");
+    const alg = r.allergie && r.allergie.trim();
+    badges.append(
+      slot(r.envoi ? el("span", { class: "gl-b env" + (r.invite_sent_at ? " sent" : ""), title: r.envoi + (r.invite_sent_at ? " : envoyée le " + frDate(String(r.invite_sent_at).slice(0, 10)) : " : pas encore envoyée") }, uic(G_ENVOI[r.envoi] || "courrier", 17)) : null),
+      slot(alg ? el("span", { class: "gl-b alg", title: "Allergie : " + r.allergie.trim() }, uic("allergie", 17)) : null),
+      slot(guestKid(r) ? el("span", { class: "gl-b kid", title: "Enfant" + (r.age ? " (" + r.age + ")" : "") }, uic("enfant", 18)) : null),
+      slot(r.presence_mairie ? el("span", { class: "gl-b mai", style: "--c:" + G_COL[r.presence_mairie], title: "Mairie : " + (G_LAB[r.presence_mairie] || "") }, uic("mairie", 17)) : null),
+      slot(r.a_verifier ? el("span", { class: "gl-b chk", title: "Réponse reçue du site, à vérifier" }, uic("question", 17)) : null));
+    if (alg) badges.append(el("small", { class: "gl-alg-txt", text: r.allergie.trim() }));
     const head = el("div", { class: "gl-head", role: "button", tabindex: "0", "aria-expanded": String(open) }, el("span", { class: "gl-dot", title: G_LAB[st] }), nameEl, badges, el("span", { class: "gl-pill", text: G_LAB[st] }),
       el("button", { type: "button", class: "ibtn sm", title: "Modifier", "aria-label": "Modifier " + guestDisplay(r), text: "✏️", onclick: e => { e.stopPropagation(); orgOpen.add(r.id); if (guestEdit.has(r.id)) guestEdit.delete(r.id); else guestEdit.add(r.id); redraw(r); } }),
       el("button", { type: "button", class: "ibtn sm", title: "Supprimer", "aria-label": "Supprimer " + guestDisplay(r), text: "🗑️", onclick: async e => { e.stopPropagation(); if (!window.confirm("Supprimer " + guestDisplay(r) + " de la liste ?")) return; try { await orgStore.remove("org_guests", r.id); orgOpen.delete(r.id); guestEdit.delete(r.id); renderOrg("guests"); } catch (er) { showToast(orgErr(er)); } } }));
