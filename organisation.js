@@ -1350,20 +1350,27 @@ async function rmCopySteps(src, toId, dropMairie) {
   await orgStore.insert("org_timeline", keep.map(r => ({ time: r.time, end_time: r.end_time || null, title: r.title, kind: r.kind || null, place: r.place || null, who: r.who || null, notes: r.notes || null, game: r.game || null, roadmap_id: toId })));
   return keep.length;
 }
+const RM_ICO = { "Préparatifs": ["ui", "soleil"], "Photos": ["ui", "photo"], "Cérémonie": ["ui", "alliances"], "Trajet": ["ui", "avion"], "Cocktail": ["ui", "vase"], "Repas": ["ui", "table"], "Discours": ["ui", "carnet"], "Jeu / animation": ["ui", "de"], "Danse": ["ui", "musique"], "Logistique": ["ui", "liste"], "Autre": ["ui", "idee"] };
 function rmPrint(rm, steps, who) {
   const old = document.getElementById("rm-print"); if (old) old.remove();
-  const tbl = el("table", { class: "rmp-tbl" }, el("tbody", {}, ...steps.map(r => el("tr", {},
-    el("td", { class: "rmp-t", text: rmHm(r.time) + (r.end_time ? " → " + rmHm(r.end_time) : "") }),
-    el("td", {}, el("b", { text: r.title }), r.kind ? el("span", { class: "rmp-k", text: r.kind }) : "", r.notes ? el("div", { class: "rmp-n", text: r.notes }) : ""),
-    el("td", { class: "rmp-p", text: r.place || "" })))));
+  const ic = (kind, size) => uic((RM_ICO[kind] || RM_ICO.Autre)[1], size || 26);
+  const list = el("ol", { class: "rmp-tl" }, ...steps.map(r => { const c = KIND_COL[r.kind] || KIND_COL.Autre; return el("li", { style: "--c:" + c },
+    el("span", { class: "rmp-dot" }, ic(r.kind, 22)),
+    el("div", { class: "rmp-card" },
+      el("div", { class: "rmp-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("span", { text: "→ " + rmHm(r.end_time) }) : ""),
+      el("div", { class: "rmp-main" }, el("b", { class: "rmp-t", text: r.title }), r.kind ? el("span", { class: "rmp-k", text: r.kind }) : "",
+        r.place ? el("div", { class: "rmp-p" }, uic("lieu", 13), " " + r.place) : "", gamesOf(r).length ? el("div", { class: "rmp-p" }, uic("de", 13), " " + gamesOf(r).join(" · ")) : "", r.notes ? el("div", { class: "rmp-n", text: r.notes }) : ""))); }));
   const box = el("div", { id: "rm-print" },
-    el("p", { class: "rmp-kick", text: "Mariage de Cassiana & Matthieu" }), el("h1", { text: "Feuille de route" }),
-    el("p", { class: "rmp-for", text: who ? "Pour " + who : rm.name }), el("p", { class: "rmp-date", text: "Samedi 9 octobre 2027" }),
-    rm.message ? el("p", { class: "rmp-msg", text: rm.message }) : "", steps.length ? tbl : el("p", { text: "Aucune étape pour l'instant." }), el("p", { class: "rmp-end", text: "Nous avons hâte de partager cette journée avec vous !" }));
+    el("div", { class: "rmp-head" }, el("p", { class: "rmp-kick", text: "Notre mariage" }), el("h1", { text: "Cassiana & Matthieu" }), el("p", { class: "rmp-date", text: "Samedi 9 octobre 2027" }), el("div", { class: "rmp-orn" }, uic("alliances", 34))),
+    el("p", { class: "rmp-for", text: who ? "Feuille de route de " + who : rm.name }),
+    rm.message ? el("p", { class: "rmp-msg", text: rm.message }) : "",
+    steps.length ? list : el("p", { text: "Aucune étape pour l'instant." }),
+    el("p", { class: "rmp-end", text: "Nous avons hâte de partager cette belle journée avec vous !" }));
   document.body.append(box); document.body.classList.add("print-rm");
   const done = () => { document.body.classList.remove("print-rm"); box.remove(); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done); setTimeout(() => window.print(), 60);
 }
+
 function roadmapPanel(ctx) {
   const { list, rm, all, steps, guests, ready } = ctx;
   const wrap = el("section", { class: "rm-panel" });

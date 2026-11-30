@@ -146,16 +146,30 @@ function handleRoadmap(rec) {
   const bonjour = prenom ? "Bonjour " + prenom + "," : "Bonjour,";
   const lignes = steps.map(function (r) { return hm(r.time) + (r.end_time ? " → " + hm(r.end_time) : "") + "  " + String(r.title || "") + (r.place ? " — " + r.place : "") + (r.notes ? "\n      " + r.notes : ""); }).join("\n");
   const texte = bonjour + "\n\nVoici votre feuille de route pour le mariage de Cassiana et Matthieu, le samedi 9 octobre 2027.\n\n" + (message ? message + "\n\n" : "") + lignes + "\n\nNous avons hâte de partager cette journée avec vous.\nCassiana & Matthieu";
+  const COL = { "Préparatifs": "#e0a100", "Photos": "#3d8fd1", "Cérémonie": "#4f5020", "Trajet": "#1f9e8e", "Cocktail": "#c58a4a", "Repas": "#a3592f", "Discours": "#7d6a9a", "Jeu / animation": "#c0605a", "Danse": "#d08aa0", "Logistique": "#6c8f2f" };
   const rows = steps.map(function (r) {
-    return '<tr><td style="padding:8px 12px;border-bottom:1px solid #d9d2bd;white-space:nowrap;font-weight:bold;vertical-align:top">' + esc(hm(r.time) + (r.end_time ? " → " + hm(r.end_time) : "")) + "</td>" +
-      '<td style="padding:8px 12px;border-bottom:1px solid #d9d2bd;vertical-align:top"><b>' + esc(r.title) + "</b>" + (r.notes ? '<br><span style="font-style:italic;font-size:14px">' + esc(r.notes) + "</span>" : "") + "</td>" +
-      '<td style="padding:8px 12px;border-bottom:1px solid #d9d2bd;vertical-align:top;font-size:14px">' + esc(r.place) + "</td></tr>";
+    const c = COL[r.kind] || "#8d8d80";
+    return '<tr><td style="padding:0;width:6px;background:' + c + '"></td>' +
+      '<td style="padding:12px 14px;white-space:nowrap;vertical-align:top;font-weight:bold;font-size:17px;color:' + c + '">' + esc(hm(r.time)) + (r.end_time ? '<br><span style="font-weight:normal;font-size:13px;color:#8a8470">jusqu\'à ' + esc(hm(r.end_time)) + "</span>" : "") + "</td>" +
+      '<td style="padding:12px 10px;vertical-align:top"><b style="font-size:16px;color:#2f3012">' + esc(r.title) + "</b>" +
+      (r.kind ? '<br><span style="display:inline-block;margin-top:4px;padding:1px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:11px;letter-spacing:.06em;text-transform:uppercase">' + esc(r.kind) + "</span>" : "") +
+      (r.place ? '<br><span style="font-size:14px;color:#5e5a44"><b style="color:' + c + '">Lieu</b> · ' + esc(r.place) + "</span>" : "") +
+      (r.notes ? '<br><span style="font-style:italic;font-size:13px;color:#8a6a2a">« ' + esc(r.notes) + " »</span>" : "") + "</td></tr>" +
+      '<tr><td colspan="3" style="height:6px;line-height:6px;font-size:0">&nbsp;</td></tr>';
   }).join("");
-  const html = '<div style="font-family:Georgia,serif;font-size:16px;line-height:1.55;color:#4f5020;max-width:620px">' +
-    "<p>" + esc(bonjour) + "</p><p>Voici votre feuille de route pour le mariage de Cassiana et Matthieu, <b>le samedi 9 octobre 2027</b>.</p>" +
-    (message ? '<p style="border-left:3px solid #b9a77a;padding-left:12px;font-style:italic;white-space:pre-wrap">' + esc(message) + "</p>" : "") +
-    '<table style="border-collapse:collapse;width:100%;margin:14px 0">' + rows + "</table>" +
-    "<p>Nous avons hâte de partager cette journée avec vous.<br><i>Cassiana &amp; Matthieu</i></p></div>";
+  const html = '<div style="background:#f5f1e8;padding:24px 12px;font-family:Georgia,serif;color:#4f5020">' +
+    '<div style="max-width:620px;margin:0 auto;background:#fffdf7;border-radius:18px;overflow:hidden;border:1px solid #e3dcc4">' +
+    '<div style="background:linear-gradient(135deg,#4f5020,#76773f);padding:28px 24px;text-align:center;color:#fffdf3">' +
+    '<div style="font-size:12px;letter-spacing:.3em;text-transform:uppercase;opacity:.85">Notre mariage</div>' +
+    '<div style="font-size:30px;margin:6px 0;font-style:italic">Cassiana &amp; Matthieu</div>' +
+    '<div style="font-size:15px;opacity:.95">Samedi 9 octobre 2027</div></div>' +
+    '<div style="padding:24px 22px">' +
+    '<p style="font-size:18px;margin:0 0 6px;color:#4f5020"><b>' + esc(bonjour) + '</b></p>' +
+    '<p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#4a4a2c">Nous sommes si heureux de vous compter parmi nous ! Voici <b>votre feuille de route</b> pour cette belle journée, pour que vous puissiez en profiter pleinement, sans stress.</p>' +
+    (message ? '<div style="margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#f7ebc9;border-left:5px solid #c58a1a;font-style:italic;font-size:16px;line-height:1.5;white-space:pre-wrap;color:#5a4410">' + esc(message) + "</div>" : "") +
+    '<table style="border-collapse:collapse;width:100%;margin:6px 0 10px">' + rows + "</table>" +
+    '<p style="margin:18px 0 0;font-size:16px;line-height:1.55;color:#4a4a2c">Si vous avez la moindre question, répondez simplement à ce message.<br>Nous avons hâte de partager cette journée avec vous !</p>' +
+    '<p style="margin:14px 0 0;font-size:20px;font-style:italic;color:#8a3b2b">Avec toute notre affection,<br>Cassiana &amp; Matthieu</p></div></div></div>';
   try {
     MailApp.sendEmail({ to: to, subject: "Votre feuille de route pour le mariage de Cassiana & Matthieu, le 9 octobre 2027", body: texte, htmlBody: html, name: "Cassiana & Matthieu", replyTo: REPLY_TO });
   } catch (err) { return jsonOut({ ok: false, error: "Envoi impossible : " + err }); }

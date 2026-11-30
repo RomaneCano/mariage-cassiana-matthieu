@@ -1059,15 +1059,21 @@ body.editing #org-fab{display:none!important}
   body.print-rm>*:not(#rm-print){display:none!important}
   body.print-rm #rm-print{display:block;font-family:"Libre Baskerville",Georgia,serif;color:#222;padding:0;max-width:none}
   body.print-rm{background:#fff!important}
-  #rm-print .rmp-kick{margin:0;text-align:center;letter-spacing:.2em;text-transform:uppercase;font-size:10pt}
-  #rm-print h1{margin:4pt 0;text-align:center;font-size:26pt;font-weight:400}
-  #rm-print .rmp-for{margin:2pt 0;text-align:center;font-size:15pt;font-weight:700}#rm-print .rmp-date{margin:0 0 14pt;text-align:center;font-size:11pt}
-  #rm-print .rmp-msg{margin:0 0 14pt;padding:8pt 12pt;border-left:3pt solid #999;font-style:italic;white-space:pre-wrap}
-  #rm-print .rmp-tbl{width:100%;border-collapse:collapse}#rm-print .rmp-tbl td{padding:7pt 8pt;border-bottom:.5pt solid #bbb;vertical-align:top;font-size:11pt}
-  #rm-print .rmp-t{width:22%;font-weight:700;white-space:nowrap}#rm-print .rmp-p{width:28%;font-size:10pt}
-  #rm-print .rmp-k{margin-left:8pt;font-size:8pt;text-transform:uppercase;letter-spacing:.06em;opacity:.7}#rm-print .rmp-n{font-size:10pt;font-style:italic;margin-top:2pt}
-  #rm-print .rmp-end{margin-top:18pt;text-align:center;font-style:italic}
-  #rm-print tr{break-inside:avoid}
+  #rm-print{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #rm-print .rmp-head{background:#4f5020;color:#fffdf3;text-align:center;padding:22pt 16pt 16pt;border-radius:14pt}
+  #rm-print .rmp-kick{margin:0;letter-spacing:.3em;text-transform:uppercase;font-size:10pt;opacity:.85}
+  #rm-print h1{margin:6pt 0;font-size:30pt;font-weight:400;font-style:italic}
+  #rm-print .rmp-date{margin:0;font-size:13pt}.rmp-orn{margin-top:6pt;opacity:.9}#rm-print .rmp-orn .ico{color:#fffdf3}
+  #rm-print .rmp-for{margin:14pt 0 8pt;text-align:center;font-size:17pt;font-weight:700;color:#4f5020}
+  #rm-print .rmp-msg{margin:0 0 12pt;padding:9pt 12pt;border-left:4pt solid #c58a1a;background:#f7ebc9;border-radius:6pt;font-style:italic;white-space:pre-wrap}
+  #rm-print .rmp-tl{list-style:none;margin:10pt 0 0 30pt;padding:0 0 0 22pt;border-left:3pt solid #d9d2bd}
+  #rm-print .rmp-tl li{position:relative;margin:0 0 9pt;break-inside:avoid}
+  #rm-print .rmp-dot{position:absolute;left:-39pt;top:4pt;width:32pt;height:32pt;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;border:3pt solid #fff}#rm-print .rmp-dot .ico{color:#fff}
+  #rm-print .rmp-card{display:grid;grid-template-columns:62pt 1fr;gap:10pt;align-items:start;padding:8pt 12pt;border-radius:10pt;background:color-mix(in srgb,var(--c) 12%,#fff);border-left:5pt solid var(--c)}
+  #rm-print .rmp-time b{display:block;font-size:15pt;color:var(--c)}#rm-print .rmp-time span{font-size:10pt;opacity:.75}
+  #rm-print .rmp-t{font-size:13pt}#rm-print .rmp-k{margin-left:8pt;padding:1pt 8pt;border-radius:99pt;background:var(--c);color:#fff;font-size:8pt;text-transform:uppercase;letter-spacing:.06em}
+  #rm-print .rmp-p{font-size:10.5pt;margin-top:2pt;color:#4a4a2c}#rm-print .rmp-n{font-size:10pt;font-style:italic;margin-top:2pt;color:#8a6a2a}
+  #rm-print .rmp-end{margin-top:16pt;text-align:center;font-size:14pt;font-style:italic;color:#8a3b2b}
 }
 .af-fadd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 @media(max-width:640px){.af-phase{grid-template-columns:auto 1fr}.af-ph-side{grid-column:1/-1;justify-items:start}}
@@ -2919,7 +2925,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301008"></script>
+<script src="organisation.js?v=202611301014"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
