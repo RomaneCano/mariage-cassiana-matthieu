@@ -1004,6 +1004,8 @@ body{--ink:#2f3012}
 .gl-b.who-cassiana{background:#f3dfe4;border-color:#d9a3b3;color:#8a2f4f}.gl-b.who-matthieu{background:#dfe9f3;border-color:#9db9d6;color:#245a94}.gl-b.who-lesdeux{background:#e9e0f3;border-color:#c5b0de;color:#6a3d99}.gl-b.who-autre{background:#eee}
 @media(max-width:1100px){.af-tagw.w5,.af-tagw.w4{display:none}}
 @media(max-width:800px){#org-body[data-key="after"] details.org-card>summary.org-sum-row{grid-template-columns:minmax(0,1fr) auto}.af-tags{display:none}}
+.plan-wrap{align-items:center!important}.plan-wrap .plan-tabs{flex:0 1 auto!important;border-bottom:0!important;position:relative}.plan-wrap .plan-tools{margin:0 0 0 6px!important;padding:2px 8px;border-radius:999px;background:var(--paper-2);gap:4px}
+#org-body[data-key="seating"] .seat-tools{margin-left:0!important}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2808,7 +2810,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300930"></script>
+<script src="organisation.js?v=202611300933"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
