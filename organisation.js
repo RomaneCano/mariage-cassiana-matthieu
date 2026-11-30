@@ -512,15 +512,13 @@ async function sendRoadmap(rm, steps, g, force) {
   if (!key) { key = (window.prompt("Mot de passe d'envoi :") || "").trim(); if (!key) throw new Error("Envoi annulé."); try { sessionStorage.setItem(INVITE_KEY_LS, key); } catch {} }
   const body = JSON.stringify({ action: "roadmap", key, force: !!force, to: String(g.email || "").trim(), prenom: g.prenom || "", message: rm.message || "",
     steps: steps.map(r => ({ time: r.time || "", end_time: r.end_time || "", title: r.title || "", kind: r.kind || "", place: r.place || "", notes: r.notes || "" })) });
-  try {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body });
-    const j = await r.json();
-    if (!j.ok) throw new Error(j.error || "Envoi refusé par le script.");
-    return "ok";
-  } catch (e) {
-    if (e instanceof TypeError) return "envoyé, réponse non lisible";
-    throw e;
-  }
+  let txt = "";
+  try { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body }); txt = await r.text(); }
+  catch (e) { throw new Error("Le script Google n'a pas répondu (connexion bloquée ou script non déployé pour « Tout le monde »). Rien n'est parti."); }
+  let j = null; try { j = JSON.parse(txt); } catch {}
+  if (!j) throw new Error("Le script Google n'est pas à jour : collez la dernière version de google-apps-script.gs puis « Déployer > Gérer les déploiements > Modifier > Nouvelle version ». Rien n'est parti.");
+  if (!j.ok) { if (/incorrect/i.test(j.error || "")) { try { sessionStorage.removeItem(INVITE_KEY_LS); localStorage.removeItem(INVITE_KEY_LS + ":keep"); } catch {} } throw new Error(j.error || "Envoi refusé par le script."); }
+  return "ok";
 }
 const isUrl = v => typeof v === "string" && /^https?:\/\//i.test(v);
 const readInput = (f, inp) => f.t === "check" ? inp.checked : f.t === "number" ? (inp.value === "" ? null : Number(inp.value)) : (inp.value.trim() === "" ? null : inp.value.trim());
@@ -1455,7 +1453,7 @@ function roadmapPanel(ctx) {
           if (!isMail(addr)) { addr = (window.prompt("Adresse e-mail de " + nm(rm) + " :") || "").trim(); if (!addr) return; if (!isMail(addr)) { showToast("Cette adresse e-mail n'est pas valide."); return; } }
           if (!window.confirm((rm.sent ? "Cette feuille a déjà été envoyée. La renvoyer à " : "Envoyer la feuille de route à ") + addr + " ?")) return;
           const b = e.currentTarget; b.disabled = true; b.style.opacity = ".4";
-          try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast("Feuille envoyée à " + addr + (res === "ok" ? "" : " (vérifiez dans Gmail > Envoyés)")); }
+          try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast("✓ E-mail envoyé à " + addr + " depuis cassmattas@gmail.com (vérifiez aussi les spams)."); }
           catch (err) { showToast(err.message || String(err)); b.disabled = false; b.style.opacity = ""; }
         } }, uic("courrier", 18)) : "",
         el("button", { type: "button", class: "ibtn", title: rm.kind === "profile" ? "Appliquer ce modèle à des invités" : "Dupliquer pour d'autres invités", "aria-label": "Dupliquer pour d'autres invités", onclick: () => openCreate({ kind: "guest", src: rm.id, profile: rm.profile || "" }) }, uic("copie", 18)),
