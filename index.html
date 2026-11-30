@@ -2002,7 +2002,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
     <span id="ed-target" class="ed-target">Cliquez sur un texte pour le modifier</span>
     <span id="ed-status" class="ed-status" role="status"></span>
     <span class="ed-spacer"></span>
-    <button class="btn small" id="edit-reset" type="button" title="Revenir au texte d'origine">↺ Rétablir ce texte</button>
+    <button class="btn small" id="edit-reset" type="button" title="Revenir au texte d'origine (tout le paragraphe)">↺ Rétablir ce texte</button>
     <button class="btn small solid" id="edit-done" type="button">Terminer</button>
   </div>
   <fieldset class="ed-tools" id="ed-tools" disabled>
@@ -3083,19 +3083,26 @@ function bindEditor(){
   $("#edit-reset").addEventListener("click", async () => {
     if (!lastEd) return showToast("Cliquez d'abord sur le texte à rétablir.");
     try {
-      const k = lastEd.dataset.key;
-      await store.deleteText(k); delete texts[k];
-      if (texts["s_" + k] != null) { await store.deleteText("s_" + k); delete texts["s_" + k]; }
-      if (texts["m_" + k] != null) { await store.deleteText("m_" + k); delete texts["m_" + k]; }
-      if (texts["h_" + k] != null) { await store.deleteText("h_" + k); delete texts["h_" + k]; }
-      wordSel = null; lastEd.dataset.orig && (lastEd.textContent = lastEd.dataset.pre + lastEd.dataset.orig + lastEd.dataset.post); lastEd.removeAttribute("data-empty");
-      applyStyle(lastEd, {}); prepareTexts(); setTarget(lastEd); showToast("Texte et mise en forme d'origine rétablis.");
+      const blk = lastEd.parentElement && lastEd.parentElement.closest(TEXT_SEL), group = new Set([lastEd, ...(blk ? blk.querySelectorAll("[data-ed]") : [])]);
+      for (const nd of group) {
+        const k = nd.dataset.key; if (!k) continue;
+        for (const kk of [k, "s_" + k, "m_" + k, "h_" + k]) if (texts[kk] != null) { await store.deleteText(kk); delete texts[kk]; }
+        wordSel = null; nd.dataset.orig && (nd.textContent = nd.dataset.pre + nd.dataset.orig + nd.dataset.post); nd.removeAttribute("data-empty"); applyStyle(nd, {});
+      }
+      prepareTexts(); setTarget(lastEd); showToast("Texte et mise en forme d'origine rétablis.");
     }
     catch (e) { setStatus(false, "Non rétabli : " + explainErr(e)); showToast("Le rétablissement a échoué."); }
   });
   $("#goto-edit").addEventListener("click", () => { location.hash = "#accueil"; setTimeout(() => setEditing(true), 80); });
   bindStyler();
-  $("#diag-run").addEventListener("click", () => { runDiag().catch(e => { $("#diag-list").append(el("li",{class:"ko",text:"Erreur : " + explainErr(e)})); }); });
+  $("#diag-run").addEventListener("click", () => {
+    const ul = $("#diag-list"), done = () => {
+      const lis = [...ul.children], bad = lis.filter(l => l.classList.contains("ko")), n = lis.length;
+      if (!bad.length) { ul.replaceChildren(el("li", { class: "ok", text: "Tout fonctionne (" + n + " vérifications)." })); setTimeout(() => { if (ul.children.length === 1) ul.replaceChildren(); }, 5000); return; }
+      ul.replaceChildren(...bad, el("li", { style: "background:transparent;padding:0" }, el("button", { type: "button", class: "btn small", text: "Fermer", onclick: () => ul.replaceChildren() })));
+    };
+    runDiag().catch(e => { ul.append(el("li", { class: "ko", text: "Erreur : " + explainErr(e) })); }).then(done);
+  });
 }
 
 async function checkAdmin(){
@@ -3126,7 +3133,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301447"></script>
+<script src="organisation.js?v=202611301631"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
