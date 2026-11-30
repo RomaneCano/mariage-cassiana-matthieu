@@ -956,6 +956,18 @@ body{--ink:#2f3012}
 .tcal-t{min-height:0;text-align:left;border:0;border-left:4px solid var(--c);border-radius:4px;background:color-mix(in srgb,var(--c) 16%,#fff);color:#2a2c0c;font:inherit;font-size:.72rem;padding:2px 5px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
 .tcal-more{opacity:.6;font-size:.7rem}
 @media(max-width:700px){.tcal-day{min-height:62px}.tcal-t{font-size:.62rem}}
+.pop-form[hidden]{display:none}
+.pop-form:not([hidden]){position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:92px;width:min(520px,calc(100vw - 32px));max-height:72vh;overflow:auto;z-index:59;border-radius:16px;box-shadow:0 12px 34px rgba(30,30,10,.38);background:var(--paper);border:1px solid var(--olive-soft);margin:0}
+.site-fab{font-size:2rem;line-height:1;font-family:inherit}
+.diag-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.diag-bar .diag-list{margin:0}
+#tab-al .tbl tbody tr.resp{background:#dcebd6}#tab-al .tbl tbody tr.resp.no{background:#f1d3cc}
+#tab-al .tbl tbody tr.resp td:first-child{border-left:6px solid #3f7d3a;display:flex;align-items:center;gap:10px}#tab-al .tbl tbody tr.resp.no td:first-child{border-left-color:#b3402f}
+.resp-av{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#3f7d3a;color:#fff;font-size:.8rem;font-weight:700;flex:none}.resp.no .resp-av{background:#b3402f}
+.tag.pres{color:#fff;font-weight:700}.tag.pres.yes{background:#3f7d3a}.tag.pres.no{background:#b3402f}
+.tag.alg{background:#fbeede;border:1px solid #e5c595;color:#8a4f0c}
+#tab-so .tbl tbody tr:nth-child(odd){background:#eef0dc}#tab-so .tbl tbody tr:nth-child(even){background:#f3e8d3}
+#tab-fq .tbl tbody tr:nth-child(odd){background:#e3ecf5}#tab-fq .tbl tbody tr:nth-child(even){background:#efe6f4}
+@media print{.site-fab,.pop-form{display:none!important}}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -1587,11 +1599,10 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
         </div>
         <button class="link" id="logout" type="button">Se déconnecter</button>
       </div>
-      <details class="diag">
-        <summary>Tester la connexion à la base</summary>
-        <button class="btn small solid" id="diag-run" type="button">Lancer le test</button>
+      <div class="diag-bar">
+        <button class="btn small solid" id="diag-run" type="button" title="Vérifie le compte, la lecture et l'écriture dans la base">Tester la connexion à la base</button>
         <ul id="diag-list" class="diag-list"></ul>
-      </details>
+      </div>
       <div class="admin-tabs" role="group" aria-label="Catégories">
         <button type="button" data-tab="al" aria-pressed="true">Réponses</button>
         <button type="button" data-tab="so" aria-pressed="false">Chants</button>
@@ -1622,7 +1633,8 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
 
         <div id="tab-so" hidden>
           <h3 class="cat">Chants de la messe</h3>
-          <form class="card" id="song-form" novalidate style="margin-bottom:22px">
+          <button type="button" class="org-fab site-fab" data-pop="song-form" title="Ajouter un chant" aria-label="Ajouter un chant">+</button>
+          <form class="card pop-form" id="song-form" novalidate hidden>
             <h3>Ajouter un chant</h3>
             <div class="two-f">
               <label for="s-moment">Moment de la messe<input id="s-moment" required maxlength="60" placeholder="Entrée, communion, sortie..."></label>
@@ -1645,7 +1657,8 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
       <h3 class="cat">Ordre des questions</h3>
           <div class="tbl" style="margin-bottom:22px"><table><tbody id="fq-order"></tbody></table></div>
       <h3 class="cat">Questions ajoutées</h3>
-          <form class="card" id="faq-form" novalidate style="margin-bottom:22px">
+          <button type="button" class="org-fab site-fab" data-pop="faq-form" title="Ajouter une question" aria-label="Ajouter une question">+</button>
+          <form class="card pop-form" id="faq-form" novalidate hidden>
             <h3>Ajouter une question</h3>
             <label for="fq-q">Question<input id="fq-q" required maxlength="200"></label>
             <label for="fq-a">Réponse<textarea id="fq-a" required maxlength="1000" style="min-height:90px"></textarea></label>
@@ -2231,10 +2244,10 @@ async function renderResponses(){
   if (window.setExport) setExport($("#al-rows").closest("table") || $("#al-rows"), () => ({ name: "reponses-invites", title: "Réponses des invités", headers: ["Nom", "Prénom", "Présence", "Allergies", "Reçue le"], rows: list.map(a => [(a.nom || "").toUpperCase(), a.prenom, a.presence === "non" ? "Non" : "Oui", a.allergies || "", fmtDate(a.created_at)]) }));
   const oui = list.filter(a => a.presence === "oui").length, non = list.filter(a => a.presence === "non").length;
   $("#al-count").textContent = list.length ? `${list.length} réponse${list.length>1?"s":""} : ${oui} présent${oui>1?"s":""}, ${non} absent${non>1?"s":""}` : "";
-  list.forEach(a => rows.append(el("tr",{},
-    el("td",{text:(a.nom||"").toUpperCase()}), el("td",{text:a.prenom}),
-    el("td",{}, el("span",{class:"tag",text:a.presence === "non" ? "NON" : "OUI"})),
-    el("td",{}, ...(a.allergies||"").split(", ").filter(Boolean).map(t => el("span",{class:"tag",text:t}))),
+  list.forEach(a => rows.append(el("tr",{class:"resp " + (a.presence === "non" ? "no" : "yes")},
+    el("td",{}, el("span",{class:"resp-av",text:((a.prenom||"?")[0]||"?").toUpperCase()+((a.nom||"")[0]||"").toUpperCase()}), el("b",{text:(a.nom||"").toUpperCase()})), el("td",{text:a.prenom}),
+    el("td",{}, el("span",{class:"tag pres " + (a.presence === "non" ? "no" : "yes"),text:a.presence === "non" ? "Absent(e)" : "Présent(e)"})),
+    el("td",{}, ...(a.allergies||"").split(", ").filter(Boolean).map(t => el("span",{class:"tag alg",text:t}))),
     el("td",{text:fmtDate(a.created_at)}),
     el("td",{}, el("button",{class:"ibtn",type:"button",text:"🗑️",title:"Supprimer","aria-label":`Supprimer la réponse de ${a.prenom} ${a.nom}`,onclick: async () => { await store.deleteResponse(a.id); renderResponses(); }})))));
 }
@@ -2696,7 +2709,14 @@ async function runDiag(){
   } catch (e) { add(false, "Écriture des textes impossible : " + explainErr(e)); }
 }
 
+function bindPopForms(){
+  document.querySelectorAll("[data-pop]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); const f = document.getElementById(b.dataset.pop); document.querySelectorAll(".pop-form").forEach(x => { if (x !== f) x.hidden = true; }); f.hidden = !f.hidden; if (!f.hidden) { const i = f.querySelector("input,textarea"); if (i) setTimeout(() => i.focus({ preventScroll: true }), 50); } }));
+  document.addEventListener("click", e => { if (e.target.closest(".pop-form,[data-pop]")) return; document.querySelectorAll(".pop-form").forEach(x => { x.hidden = true; }); });
+  document.querySelectorAll(".pop-form").forEach(f => f.addEventListener("submit", () => setTimeout(() => { const m = f.querySelector(".msg"); if (!m || m.hidden || !m.classList.contains("err")) f.hidden = true; }, 700)));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".pop-form").forEach(x => { x.hidden = true; }); });
+}
 function bindEditor(){
+  bindPopForms();
   document.addEventListener("focusout", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (editing && n) saveText(n); });
   document.addEventListener("input", ev => { const n = ev.target.closest && ev.target.closest("[data-ed][data-empty]"); if (editing && n && domText(n).trim()) n.removeAttribute("data-empty"); });
   document.addEventListener("focusin", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (editing && n) setTarget(n); });
@@ -2759,7 +2779,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300915"></script>
+<script src="organisation.js?v=202611300920"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
