@@ -1404,7 +1404,7 @@ function rmPoster(rm, steps, who) {
   const isTrip = r => r.kind === "Trajet" || /trajet|navette/i.test(r.title || "");
   const nodeIcon = r => { const t = norm((r.title || "") + " " + (r.place || "")); if (/mairie|civil/.test(t)) return "mairie"; if (/messe|eglise|religieu|benediction/.test(t)) return "eglise"; return rmIconFor(r); };
   const dur = r => tlDur(r);
-  const arrow = () => el("div", { class: "rt-link" }, el("span", { class: "rt-line" }), uic("fleche", 18), el("span", { class: "rt-line" }));
+  const arrow = () => el("div", { class: "rt-link" }, el("span", { class: "rt-ar" }));
   const trip = r => el("div", { class: "rt-trip" }, el("span", { class: "rt-dots" }), el("div", { class: "rt-trip-body" }, uic("voiture", 24), el("div", {}, el("b", { text: r.title }), el("small", { text: [rmHm(r.time) + (r.end_time ? " → " + rmHm(r.end_time) : ""), dur(r), r.place].filter(Boolean).join(" · ") }))), el("span", { class: "rt-dots" }));
   const step = r => {
     const c = KIND_COL[r.kind] || KIND_COL.Autre, gs = gamesOf(r), isGame = r.kind === "Jeu / animation" || gs.length;
@@ -1418,7 +1418,7 @@ function rmPoster(rm, steps, who) {
         dur(r) ? el("small", { class: "rt-dur", text: dur(r) }) : ""));
   };
   const flow = el("div", { class: "rt-flow" });
-  sorted.forEach((r, i) => { if (i) flow.append(arrow()); flow.append(isTrip(r) ? trip(r) : step(r)); });
+  sorted.forEach((r, i) => { if (i && !isTrip(r) && !isTrip(sorted[i - 1])) flow.append(arrow()); flow.append(isTrip(r) ? trip(r) : step(r)); });
   return el("div", { class: "rmposter" },
     el("div", { class: "rmp-head" }, el("p", { class: "rmp-kick", text: "Notre mariage" }), el("h1", { text: "Cassiana & Matthieu" }), el("p", { class: "rmp-date", text: "Samedi 9 octobre 2027" })),
     el("p", { class: "rmp-for", text: who ? "La journée de " + who : rm.name }),

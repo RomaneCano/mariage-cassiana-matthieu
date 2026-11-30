@@ -1211,6 +1211,15 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 .trip-head2 .trip-tabs .plan-tab.on{background:var(--olive)!important}
 .gl-sb{--c:var(--olive)}.gl-sb.on{background:var(--olive)!important;color:#fff!important}
 .tcal-day.wed{background:var(--paper-2)!important;outline:1px solid #d9a79e}
+/* Chronologie : flèches nettes */
+.rt-link{display:grid!important;grid-template-columns:62px 44px minmax(0,1fr)!important;height:30px!important;grid-template-rows:none!important}
+.rt-link .rt-ar{grid-column:2;justify-self:center;position:relative;width:2px;height:100%;background:#cfc7ad}
+.rt-link .rt-ar::after{content:"";position:absolute;left:50%;bottom:0;width:8px;height:8px;border-right:2px solid #cfc7ad;border-bottom:2px solid #cfc7ad;transform:translate(-50%,0) rotate(45deg);transform-origin:center}
+.rt-trip{min-height:110px!important}
+.rt-trip::before{left:calc(62px + 12px + 21px)!important;top:0!important;bottom:0!important;border-left:3px dotted #1f9e8e!important;width:0}
+.rt-trip-body{grid-column:2 / 4!important;margin-left:0}
+.rt-trip-body>.ico{margin-left:0}
+@media(max-width:560px){.rt-link{grid-template-columns:52px 40px minmax(0,1fr)!important}}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -3090,7 +3099,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301040"></script>
+<script src="organisation.js?v=202611301042"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
