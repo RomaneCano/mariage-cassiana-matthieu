@@ -972,6 +972,7 @@ body{--ink:#2f3012}
 #fq-order tr:nth-child(4n+1),#fq-order tr:nth-child(4n+2){background:#e3ecf5}#fq-order tr:nth-child(4n+3),#fq-order tr:nth-child(4n){background:#efe6f4}
 .slotw.flex{flex:1 1 220px;width:auto}.gl-b.place{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
 .ln-item .gl-badges{overflow:visible}
+.rm-g .tag{flex:none;white-space:nowrap;padding:0 6px;border-radius:999px;background:#e6eef7;color:#245a94}.rm-g .tag.has{background:#dcebd6;color:#2a6b1c;font-weight:700}.rm-g span{min-width:0}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2776,7 +2777,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300921"></script>
+<script src="organisation.js?v=202611300922"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

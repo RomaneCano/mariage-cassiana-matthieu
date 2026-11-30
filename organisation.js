@@ -1359,7 +1359,7 @@ function roadmapPanel(ctx) {
     const dropM = el("input", { type: "checkbox" }); dropM.checked = true;
     const picker = el("div", { class: "rm-guests" }), q = el("input", { type: "search", placeholder: "Rechercher un invité…", "aria-label": "Rechercher un invité" });
     const have = new Set(gsheets.map(r => r.guest_id)), gl = sortRows("guests", [...guests]).filter(g => g.presence !== "NON"), checks = new Map();
-    gl.forEach(g => { const cb = el("input", { type: "checkbox" }); checks.set(g, cb); picker.append(el("label", { class: "rm-g", "data-q": norm(guestDisplay(g)) }, cb, el("span", { text: guestDisplay(g) }), g.presence_mairie ? el("small", { class: "tag", text: "mairie" }) : "", have.has(g.id) ? el("small", { class: "tag", text: "a déjà une feuille" }) : "")); });
+    gl.forEach(g => { const cb = el("input", { type: "checkbox" }); checks.set(g, cb); picker.append(el("label", { class: "rm-g", "data-q": norm(guestDisplay(g)) }, cb, el("span", { text: guestDisplay(g) }), g.presence_mairie ? el("small", { class: "tag", title: "Invité à la mairie", text: "M" }) : "", have.has(g.id) ? el("small", { class: "tag has", title: "A déjà une feuille de route", text: "✓" }) : "")); });
     const vis = () => [...picker.querySelectorAll(".rm-g:not([hidden])")];
     q.addEventListener("input", () => { const t = norm(q.value); picker.querySelectorAll(".rm-g").forEach(l => { l.hidden = !!t && !l.dataset.q.includes(t); }); });
     const guestPart = el("div", { class: "rm-gpart" }, el("div", { class: "rm-gtools" }, q,
