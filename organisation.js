@@ -543,6 +543,7 @@ async function sendRoadmap(rm, steps, g, force) {
   let j = null; try { j = JSON.parse(txt); } catch {}
   if (!j) throw new Error("Le script Google n'est pas à jour : collez la dernière version de google-apps-script.gs puis « Déployer > Gérer les déploiements > Modifier > Nouvelle version ». Rien n'est parti.");
   if (!j.ok) { if (/incorrect/i.test(j.error || "")) { try { sessionStorage.removeItem(INVITE_KEY_LS); localStorage.removeItem(INVITE_KEY_LS + ":keep"); } catch {} } throw new Error(j.error || "Envoi refusé par le script."); }
+  if (j.v !== 3) return "old";
   return "ok";
 }
 const isUrl = v => typeof v === "string" && /^https?:\/\//i.test(v);
@@ -1527,7 +1528,7 @@ function roadmapPanel(ctx) {
           if (!isMail(addr)) { addr = (window.prompt("Adresse e-mail de " + nm(rm) + " :") || "").trim(); if (!addr) return; if (!isMail(addr)) { showToast("Cette adresse e-mail n'est pas valide."); return; } }
           if (!window.confirm((rm.sent ? "Cette feuille a déjà été envoyée. La renvoyer à " : "Envoyer la feuille de route à ") + addr + " ?")) return;
           const b = e.currentTarget; b.disabled = true; b.style.opacity = ".4";
-          try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast("✓ E-mail envoyé à " + addr + " (vérifiez aussi les spams)."); }
+          try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast(res === "old" ? "E-mail envoyé, mais avec l'ANCIEN design : collez la dernière version de google-apps-script.gs dans Apps Script puis « Déployer > Gérer les déploiements > Modifier > Nouvelle version »." : "✓ E-mail envoyé à " + addr + " (vérifiez aussi les spams)."); }
           catch (err) { showToast(err.message || String(err)); b.disabled = false; b.style.opacity = ""; }
         } }, uic("courrier", 18)) : "",
         el("button", { type: "button", class: "ibtn", title: rm.kind === "profile" ? "Appliquer ce modèle à des invités" : "Dupliquer pour d'autres invités", "aria-label": "Dupliquer pour d'autres invités", onclick: () => openCreate({ kind: "guest", src: rm.id, profile: rm.profile || "" }) }, uic("copie", 18)),

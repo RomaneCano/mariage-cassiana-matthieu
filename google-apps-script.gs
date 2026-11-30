@@ -170,10 +170,10 @@ function handleRoadmap(rec) {
   let htmlFinal = html;
   if (typeof rec.html === "string" && rec.html.length > 50 && rec.html.length < 120000) htmlFinal = rec.html.replace(/<\s*(script|iframe|object|embed|link|meta|form)[\s\S]*?(<\/\s*\1\s*>|>)/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, "").replace(/javascript:/gi, "");
   try {
-    MailApp.sendEmail({ to: to, subject: "Votre feuille de route pour le mariage de Cassiana & Matthieu, le 9 octobre 2027", body: texte, htmlBody: html, name: "Cassiana & Matthieu", replyTo: REPLY_TO });
+    MailApp.sendEmail({ to: to, subject: "Votre feuille de route pour le mariage de Cassiana & Matthieu, le 9 octobre 2027", body: texte, htmlBody: htmlFinal, name: "Cassiana & Matthieu", replyTo: REPLY_TO });
   } catch (err) { return jsonOut({ ok: false, error: "Envoi impossible : " + err }); }
   cache.put(ck, "1", 21600);
-  return jsonOut({ ok: true });
+  return jsonOut({ ok: true, v: 3 });
 }
 
 
