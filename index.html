@@ -1175,6 +1175,17 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 .help-t b{display:block;color:var(--olive);font-size:1rem}.help-t small{color:#6d6a58;font-size:.82rem}
 .help-btns{display:flex;flex-wrap:wrap;gap:10px}.help-btn{padding:8px 18px;border-radius:999px;background:#fff;border:1.5px solid var(--olive);color:var(--olive);text-decoration:none;font-size:.92rem}.help-btn:hover{background:var(--olive);color:#fff}
 @media(max-width:640px){.help-row{grid-template-columns:1fr}}
+/* Formulaire feuille de route : léger */
+#org-body .rm-create{background:#fff!important;border:1px solid #e6dfc9!important;border-radius:14px!important;padding:16px 18px!important;gap:12px!important;box-shadow:0 2px 10px rgba(80,70,30,.06)}
+#org-body .rm-create h4{font-size:1rem!important;color:var(--olive);font-weight:600}
+#org-body .rm-create .rm-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;gap:10px 14px!important}
+#org-body .rm-create .rm-grid label span{font-size:.78rem!important;font-weight:400!important;color:#8a8470;text-transform:none}
+#org-body .rm-create select,#org-body .rm-create input[type=text],#org-body .rm-create input[type=search]{min-height:36px!important;padding:5px 12px!important;font-size:.9rem!important;border:1px solid #e1dac3!important;border-radius:10px!important;background:#fdfbf6!important}
+#org-body .rm-create .rm-guests{max-height:150px!important;border:0!important;background:#fdfbf6;border-radius:10px;padding:8px 10px!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important}
+#org-body .rm-create .rm-g{font-size:.84rem!important}
+#org-body .rm-create .rm-gtools .btn{border-color:#e1dac3!important;background:transparent!important;color:var(--olive)!important;font-size:.8rem!important}
+#org-body .rm-create .rm-chk{font-size:.84rem;color:#6d6a58}
+#org-body .rm-create .rm-act{background:transparent!important;padding:0!important}
 /* Chronologie : flèches nettes */
 .rt-link{display:grid!important;grid-template-columns:62px 44px minmax(0,1fr)!important;height:30px!important;grid-template-rows:none!important}
 .rt-link .rt-ar{grid-column:2;justify-self:center;position:relative;width:2px;height:100%;background:#cfc7ad}
@@ -3071,7 +3082,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301048"></script>
+<script src="organisation.js?v=202611301051"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
