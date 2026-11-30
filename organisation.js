@@ -2706,6 +2706,8 @@ function makePrintMenu() {
     const d = currentExport();
     menu.replaceChildren(item("Imprimer ou enregistrer en PDF", () => setTimeout(() => window.print(), 50)), ...(d && d.rows.length ? [el("hr"), item("Exporter en Excel (.xlsx)", () => exportXLSX(d)), item("Exporter en CSV", () => exportCSV(d))] : []));
     menu.hidden = false;
+    const r = btn.getBoundingClientRect();   // le menu flotte au-dessus de la barre latérale (sinon il est coupé)
+    Object.assign(menu.style, { position: "fixed", left: Math.max(8, r.left) + "px", right: "auto", top: "auto", bottom: Math.max(8, window.innerHeight - r.top + 6) + "px", zIndex: "300", minWidth: "250px" });
   });
   return el("div", { class: "print-wrap" }, btn, menu);
 }

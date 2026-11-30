@@ -945,6 +945,7 @@ body{--ink:#2f3012}
 .tk-tile.none{min-width:36px;background:#e4dfcb!important}.tk-tile.none small{display:none}
 .ln-item .gl-b .ico svg{width:12px!important;height:12px!important}
 .ln-check{gap:8px!important}.ln-check input{width:16px!important;height:16px!important}
+.ln-item .gl-badges{flex:1 1 0!important;min-width:0;overflow:hidden}.ln-title{flex:0 1 300px!important;min-width:120px}.ln-item .gl-pill{flex:none}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2748,7 +2749,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300909"></script>
+<script src="organisation.js?v=202611300911"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
