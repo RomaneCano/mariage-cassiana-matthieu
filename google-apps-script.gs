@@ -80,11 +80,7 @@ function doPost(e) {
    --------------------------------------------------------------------------- */
 const SITE_URL_PAR_DEFAUT = "https://romanecano.github.io/mariage-cassiana-matthieu/";
 const REPLY_TO = "cassmattas@gmail.com";
-const SENDER = "cassmattas@gmail.com";   // adresse d'envoi : le script doit être déployé depuis ce compte Gmail (« Exécuter en tant que : moi »)
-function senderProblem() {
-  try { const me = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); if (me && me !== SENDER) return "Le script est déployé depuis " + me + " : redéployez-le depuis " + SENDER + " pour que les e-mails partent de cette adresse."; } catch (e) {}
-  return "";
-}
+function senderProblem() { return ""; }   // l'e-mail part du compte Google qui a déployé le script ; les réponses vont à REPLY_TO
 function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
 function jsonOut(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

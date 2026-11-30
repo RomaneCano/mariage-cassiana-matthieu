@@ -1312,7 +1312,9 @@ function gamesBoard(rows, mode) {
     const mins = list.reduce((a, r) => a + (Number(r.duration) || 0), 0), c = MOM_COL[m] || catCol(m);
     const col = el("div", { class: "gb-col2", style: "--c:" + c }, el("div", { class: "gb-head2" }, el("span", { class: "gb-mi" }, uic(MOM_ICO[m] || "idee", 20)), el("b", { text: m || "À placer dans la journée" }), el("span", { class: "gb-sum", text: list.length + " jeu" + (list.length > 1 ? "x" : "") + (mins ? " · " + mins + " min" : "") })));
     list.forEach(r => col.append(el("div", { class: "gb-card" + (r.ready ? " ready" : "") },
-      el("div", { class: "gb-tile" }, r.start_time ? hm(r.start_time) : "à placer"),
+      (() => { const b = el("button", { type: "button", class: "gb-tile" + (r.start_time ? "" : " empty"), title: r.start_time ? "Changer l'heure" : "Choisir l'heure de ce jeu dans la journée" }, r.start_time ? hm(r.start_time) : [uic("calendrier", 14), " Choisir l'heure"]);
+        b.addEventListener("click", () => { const i = el("input", { type: "time", class: "gb-time-in", "aria-label": "Heure de début" }); i.value = r.start_time ? String(r.start_time).slice(0, 5) : ""; b.replaceWith(i); i.focus(); let tm = null; const save = async () => { clearTimeout(tm); if (!i.value && !r.start_time) { renderOrg("games"); return; } try { await orgStore.update("org_games", r.id, { start_time: i.value || null }); renderOrg("games"); } catch (e) { showToast(orgErr(e)); } }; i.addEventListener("change", () => { clearTimeout(tm); tm = setTimeout(save, 1200); }); i.addEventListener("blur", save); });
+        return b; })(),
       el("div", { class: "gb-body" },
         el("b", { class: "gb-name", text: r.name }),
         el("div", { class: "gb-tags" },
@@ -1364,20 +1366,32 @@ async function rmCopySteps(src, toId, dropMairie) {
   await orgStore.insert("org_timeline", keep.map(r => ({ time: r.time, end_time: r.end_time || null, title: r.title, kind: r.kind || null, place: r.place || null, who: r.who || null, notes: r.notes || null, game: r.game || null, roadmap_id: toId })));
   return keep.length;
 }
-const RM_ICO = { "Préparatifs": ["ui", "soleil"], "Photos": ["ui", "photo"], "Cérémonie": ["ui", "alliances"], "Trajet": ["ui", "avion"], "Cocktail": ["ui", "vase"], "Repas": ["ui", "table"], "Discours": ["ui", "carnet"], "Jeu / animation": ["ui", "de"], "Danse": ["ui", "musique"], "Logistique": ["ui", "liste"], "Autre": ["ui", "idee"] };
+/* icône la plus parlante pour une étape : d'abord selon les mots du titre, sinon selon le type */
+function rmIconFor(r) {
+  const t = norm((r.title || "") + " " + (r.place || ""));
+  const rules = [[/mairie|civil/, "mairie"], [/messe|eglise|religieu|benediction|ceremonie religieuse/, "croix"], [/photo|portrait/, "appareil"], [/gateau|dessert|piece montee/, "gateau"], [/cocktail|apero|champagne|vin d'honneur|verre/, "verre"], [/diner|repas|entree|plat|buffet|petit-dej|petit dej|brunch|dejeuner/, "couverts"], [/discours|toast|speech|temoignage/, "micro"], [/danse|bal|dj|soiree|musique|saxo|concert/, "disco"], [/trajet|route|voiture|depart|arrive|navette|transport/, "voiture"], [/jeu|animation|quiz|bouquet|course/, "de"], [/habillage|coiffure|maquillage|preparatif|preparation/, "miroir"], [/bonne nuit|fin de soiree|cloture/, "coeur"]];
+  for (const [re, ic] of rules) if (re.test(t)) return ic;
+  return ({ "Préparatifs": "miroir", "Photos": "appareil", "Cérémonie": "alliances", "Trajet": "voiture", "Cocktail": "verre", "Repas": "couverts", "Discours": "micro", "Jeu / animation": "de", "Danse": "disco", "Logistique": "liste" })[r.kind] || "idee";
+}
 function rmPoster(rm, steps, who) {
-  const ic = (kind, size) => uic((RM_ICO[kind] || RM_ICO.Autre)[1], size || 26);
-  const list = el("ol", { class: "rmp-tl" }, ...steps.map(r => { const c = KIND_COL[r.kind] || KIND_COL.Autre; return el("li", { style: "--c:" + c },
-    el("span", { class: "rmp-dot" }, ic(r.kind, 22)),
-    el("div", { class: "rmp-card" },
-      el("div", { class: "rmp-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("span", { text: "→ " + rmHm(r.end_time) }) : ""),
-      el("div", { class: "rmp-main" }, el("b", { class: "rmp-t", text: r.title }), r.kind ? el("span", { class: "rmp-k", text: r.kind }) : "",
-        r.place ? el("div", { class: "rmp-p" }, uic("lieu", 13), " " + r.place) : "", gamesOf(r).length ? el("div", { class: "rmp-p" }, uic("de", 13), " " + gamesOf(r).join(" · ")) : "", r.notes ? el("div", { class: "rmp-n", text: r.notes }) : ""))); }));
+  const part = r => { const h = Number(String(r.time || "12").split(":")[0]); return h >= 6 && h < 12 ? 0 : h >= 12 && h < 18 ? 1 : 2; };
+  const PN = [["Le matin", "soleil", "#e0a100"], ["L'après-midi", "alliances", "#3d8fd1"], ["La soirée", "disco", "#7d5aa6"]];
+  const sorted = steps.slice().sort((a, b) => { const k = t => { const [h, m] = String(t || "99:00").split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); }; return k(a.time) - k(b.time); });
+  const tile = r => { const c = KIND_COL[r.kind] || KIND_COL.Autre; return el("div", { class: "rmp-tile", style: "--c:" + c },
+    el("div", { class: "rmp-bub" }, uic(rmIconFor(r), 34)),
+    el("div", { class: "rmp-ttime" }, rmHm(r.time) + (r.end_time ? " → " + rmHm(r.end_time) : "")),
+    el("b", { class: "rmp-ttitle", text: r.title }),
+    r.kind ? el("span", { class: "rmp-k", text: r.kind }) : "",
+    r.place ? el("div", { class: "rmp-p" }, uic("lieu", 13), " " + r.place) : "",
+    gamesOf(r).length ? el("div", { class: "rmp-p" }, uic("de", 13), " " + gamesOf(r).join(" · ")) : "",
+    r.notes ? el("div", { class: "rmp-n", text: r.notes }) : ""); };
+  const strip = el("div", { class: "rmp-strip" }, ...sorted.slice(0, 14).map(r => el("div", { class: "rmp-sn", style: "--c:" + (KIND_COL[r.kind] || KIND_COL.Autre) }, el("span", { class: "rmp-sb" }, uic(rmIconFor(r), 22)), el("small", { text: rmHm(r.time) }))));
+  const sections = PN.map(([label, ic, col], i) => { const list = sorted.filter(r => part(r) === i); return list.length ? el("section", { class: "rmp-sec", style: "--c:" + col }, el("h2", {}, uic(ic, 26), " " + label), el("div", { class: "rmp-grid" }, ...list.map(tile))) : ""; });
   return el("div", { class: "rmposter" },
     el("div", { class: "rmp-head" }, el("p", { class: "rmp-kick", text: "Notre mariage" }), el("h1", { text: "Cassiana & Matthieu" }), el("p", { class: "rmp-date", text: "Samedi 9 octobre 2027" }), el("div", { class: "rmp-orn" }, uic("alliances", 34))),
-    el("p", { class: "rmp-for", text: who ? "Feuille de route de " + who : rm.name }),
+    el("p", { class: "rmp-for", text: who ? "La journée de " + who : rm.name }),
     rm.message ? el("p", { class: "rmp-msg", text: rm.message }) : "",
-    steps.length ? list : el("p", { text: "Aucune étape pour l'instant." }),
+    sorted.length ? strip : "", ...(sorted.length ? sections : [el("p", { text: "Aucune étape pour l'instant." })]),
     el("p", { class: "rmp-end", text: "Nous avons hâte de partager cette belle journée avec vous !" }));
 }
 function rmPrint(rm, steps, who) {
@@ -1475,12 +1489,12 @@ function roadmapPanel(ctx) {
       el("div", { class: "rmh-mid" }, stSeg, sentBtn), msgI),
       el("div", { class: "rm-act" },
         (orgState.rmPrint = () => rmPrint(rm, steps, who), ""),
-        rm.kind === "guest" ? el("button", { type: "button", class: "ibtn", "aria-label": "Envoyer par e-mail", disabled: !g || !steps.length, title: (rm.sent ? "Renvoyer" : "Envoyer") + " le planning à l'invité par e-mail (depuis cassmattas@gmail.com)", onclick: async e => {
+        rm.kind === "guest" ? el("button", { type: "button", class: "ibtn", "aria-label": "Envoyer par e-mail", disabled: !g || !steps.length, title: (rm.sent ? "Renvoyer" : "Envoyer") + " le planning à l'invité par e-mail", onclick: async e => {
           let addr = String(g.email || "").trim();
           if (!isMail(addr)) { addr = (window.prompt("Adresse e-mail de " + nm(rm) + " :") || "").trim(); if (!addr) return; if (!isMail(addr)) { showToast("Cette adresse e-mail n'est pas valide."); return; } }
           if (!window.confirm((rm.sent ? "Cette feuille a déjà été envoyée. La renvoyer à " : "Envoyer la feuille de route à ") + addr + " ?")) return;
           const b = e.currentTarget; b.disabled = true; b.style.opacity = ".4";
-          try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast("✓ E-mail envoyé à " + addr + " depuis cassmattas@gmail.com (vérifiez aussi les spams)."); }
+          try { const res = await sendRoadmap(rm, steps, { ...g, email: addr }, rm.sent); if (addr !== String(g.email || "").trim()) { try { await remote.from("org_guests").update({ email: addr }).eq("id", g.id); g.email = addr; } catch {} } await upd(rm, { sent: true, sent_at: todayISO() }); showToast("✓ E-mail envoyé à " + addr + " (vérifiez aussi les spams)."); }
           catch (err) { showToast(err.message || String(err)); b.disabled = false; b.style.opacity = ""; }
         } }, uic("courrier", 18)) : "",
         el("button", { type: "button", class: "ibtn", title: rm.kind === "profile" ? "Appliquer ce modèle à des invités" : "Dupliquer pour d'autres invités", "aria-label": "Dupliquer pour d'autres invités", onclick: () => openCreate({ kind: "guest", src: rm.id, profile: rm.profile || "" }) }, uic("copie", 18)),
@@ -1804,23 +1818,42 @@ function tasksCalendar(rows, M) {
   const iso = d => st.y + "-" + String(st.m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
   const by = {}; rows.forEach(r => { if (r.due) (by[r.due] = by[r.due] || []).push(r); });
   const tone = r => { const late = statusOf(r) !== "Terminé" && r.due < todayISO(); return late ? "#b3402f" : statusOf(r) === "Terminé" ? "#3f7d3a" : statusOf(r) === "En cours" ? "#3d6a97" : statusOf(r) === "En attente de retour" ? "#c58a1a" : "#8a8a7a"; };
+  const quickAdd = (cell, key) => {
+    document.querySelectorAll(".tcal-quick").forEach(x => x.remove());
+    const inp = el("input", { type: "text", placeholder: "Nouvelle tâche…", "aria-label": "Nouvelle tâche", maxlength: "200" });
+    const box = el("div", { class: "tcal-quick" }, inp, el("button", { type: "button", class: "ibtn sm", title: "Ajouter", "aria-label": "Ajouter", onclick: () => save() }, uic("valider", 14)));
+    const save = async () => { const v = inp.value.trim(); if (!v) { box.remove(); return; } try { await orgStore.insert("org_tasks", { title: v, due: key, status: "À faire", done: false, cat: CATS_TASK[0], who: "Les deux" }); renderOrg("tasks"); } catch (e) { showToast(orgErr(e)); } };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") box.remove(); });
+    cell.append(box); inp.focus();
+  };
   const go = d => { const n = new Date(st.y, st.m + d, 1); st.y = n.getFullYear(); st.m = n.getMonth(); renderOrg("tasks"); };
   const title = first.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
   const box = el("div", { class: "tcal" }, el("div", { class: "tcal-head" },
     el("button", { type: "button", class: "ibtn", title: "Mois précédent", "aria-label": "Mois précédent", onclick: () => go(-1) }, el("span", { class: "rot-l" }, uic("haut", 18))),
-    el("h3", { text: title.charAt(0).toUpperCase() + title.slice(1) }),
+    (() => {
+      const mo = el("select", { "aria-label": "Mois" }, ...Array.from({ length: 12 }, (_, i) => { const n = new Date(2000, i, 1).toLocaleDateString("fr-FR", { month: "long" }); return el("option", { value: String(i), text: n.charAt(0).toUpperCase() + n.slice(1) }); }));
+      const ys = []; for (let y = now.getFullYear() - 1; y <= 2029; y++) ys.push(y); if (!ys.includes(st.y)) ys.push(st.y);
+      const yr = el("select", { "aria-label": "Année" }, ...ys.sort().map(y => el("option", { value: String(y), text: String(y) })));
+      mo.value = String(st.m); yr.value = String(st.y);
+      const jump = () => { st.y = Number(yr.value); st.m = Number(mo.value); renderOrg("tasks"); };
+      mo.addEventListener("change", jump); yr.addEventListener("change", jump);
+      return el("div", { class: "tcal-pick" }, mo, yr);
+    })(),
     el("button", { type: "button", class: "ibtn", title: "Mois suivant", "aria-label": "Mois suivant", onclick: () => go(1) }, el("span", { class: "rot-r" }, uic("haut", 18))),
-    el("button", { type: "button", class: "btn small", text: "Aujourd'hui", onclick: () => { st.y = now.getFullYear(); st.m = now.getMonth(); renderOrg("tasks"); } })));
+    el("button", { type: "button", class: "btn small", text: "Aujourd'hui", onclick: () => { st.y = now.getFullYear(); st.m = now.getMonth(); renderOrg("tasks"); } }),
+    el("button", { type: "button", class: "btn small", text: "Mariage", title: "Aller au mois du mariage (octobre 2027)", onclick: () => { st.y = 2027; st.m = 9; renderOrg("tasks"); } })));
   const grid = el("div", { class: "tcal-grid" }, ...["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map(d => el("div", { class: "tcal-dow", text: d })));
   for (let i = 0; i < startOff; i++) grid.append(el("div", { class: "tcal-day off" }));
   for (let d = 1; d <= days; d++) {
-    const key = iso(d), list = by[key] || [], cell = el("div", { class: "tcal-day" + (key === todayISO() ? " today" : "") + (key === WEDDING_ISO ? " wed" : "") }, el("b", { text: String(d) }));
+    const key = iso(d), list = by[key] || [], cell = el("div", { class: "tcal-day" + (key === todayISO() ? " today" : "") + (key === WEDDING_ISO ? " wed" : ""), title: "Cliquer pour ajouter une tâche le " + frDate(key), tabindex: "0" }, el("b", { text: String(d) }));
+    cell.addEventListener("click", e => { if (e.target.closest(".tcal-t,.tcal-quick")) return; quickAdd(cell, key); });
     if (key === WEDDING_ISO) cell.append(el("span", { class: "tcal-w", text: "Mariage" }));
     list.slice(0, 4).forEach(r => cell.append(el("button", { type: "button", class: "tcal-t", style: "--c:" + tone(r), title: r.title + " · " + statusOf(r), text: r.title, onclick: () => { orgOpen.add(r.id); orgState.taskView = "list"; renderOrg("tasks"); } })));
     if (list.length > 4) cell.append(el("small", { class: "tcal-more", text: "+ " + (list.length - 4) + " autres" }));
     grid.append(cell);
   }
   box.append(grid);
+  if (!window.__calKeys) { window.__calKeys = true; document.addEventListener("keydown", e => { if (orgState.key !== "tasks" || orgState.taskView !== "cal" || !(e.key === "ArrowLeft" || e.key === "ArrowRight") || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "")) return; const n = new Date(orgState.cal.y, orgState.cal.m + (e.key === "ArrowRight" ? 1 : -1), 1); orgState.cal.y = n.getFullYear(); orgState.cal.m = n.getMonth(); renderOrg("tasks"); }); }
   const none = rows.filter(r => !r.due).length; if (none) box.append(el("p", { class: "hint", text: none + " tâche" + (none > 1 ? "s" : "") + " sans échéance (visibles dans la vue liste)." }));
   return box;
 }
@@ -2568,6 +2601,16 @@ Object.assign(ICONS, {
   "ui-fermer": '<path d="M17 17l30 30M47 17L17 47" class="ln"/>',
   "ui-idee": '<path d="M23 40c-6-4-9-9-9-15a18 18 0 0 1 36 0c0 6-3 11-9 15v6H23z" class="ln"/><path d="M26 53h12M29 59h6" class="ln"/>',
   "ui-agenda": '<rect x="9" y="12" width="46" height="42" rx="5" class="ln"/><path d="M9 25h46M23 8v8M41 8v8M20 34h6M30 34h6M40 34h6M20 44h6M30 44h6" class="ln"/>',
+  "ui-voiture": '<path d="M10 40v-8l6-12h32l6 12v8z" class="ln"/><path d="M10 40h44v6H10z" class="ln"/><path d="M18 31h28" class="ln"/><circle cx="20" cy="46" r="4" class="ln"/><circle cx="44" cy="46" r="4" class="ln"/>',
+  "ui-verre": '<path d="M16 10h32L32 34z" class="ln"/><path d="M32 34v18M22 54h20" class="ln"/><path d="M20 18h24" class="ln"/>',
+  "ui-couverts": '<path d="M20 8v18a5 5 0 0 0 10 0V8M25 8v46" class="ln"/><path d="M44 8c-6 4-8 14-8 22h8v24" class="ln"/>',
+  "ui-micro": '<rect x="24" y="8" width="16" height="28" rx="8" class="ln"/><path d="M16 28a16 16 0 0 0 32 0M32 44v10M24 54h16" class="ln"/>',
+  "ui-appareil": '<path d="M8 22h12l4-7h16l4 7h12v30H8z" class="ln"/><circle cx="32" cy="36" r="9" class="ln"/>',
+  "ui-croix": '<path d="M32 8v48M16 24h32" class="ln"/>',
+  "ui-miroir": '<ellipse cx="32" cy="26" rx="15" ry="18" class="ln"/><path d="M32 44v12M22 56h20" class="ln"/><path d="M24 20a10 10 0 0 1 6-5" class="ln"/>',
+  "ui-gateau": '<path d="M12 36h40v18H12z" class="ln"/><path d="M12 44c6 4 8-4 14 0s8-4 14 0 8-4 12 0" class="ln"/><path d="M32 36V24M32 14c-3 4 0 8 0 8s3-4 0-8z" class="ln"/>',
+  "ui-disco": '<circle cx="32" cy="34" r="18" class="ln"/><path d="M14 34h36M32 16v36M20 22c8 4 16 4 24 0M20 46c8-4 16-4 24 0" class="ln"/><path d="M32 6v10" class="ln"/>',
+  "ui-coeur": '<path d="M32 54S10 40 10 25a12 12 0 0 1 22-6 12 12 0 0 1 22 6c0 15-22 29-22 29z" class="ln"/>',
   "ui-cadenas": '<rect x="14" y="28" width="36" height="26" rx="5" class="ln"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" class="ln"/>',
 });
 const uic = (name, size) => { const s = el("span", { class: "ico", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 64 64" width="' + (size || 18) + '" height="' + (size || 18) + '" aria-hidden="true">' + ICONS["ui-" + name] + "</svg>"; return s; };
@@ -2658,7 +2701,7 @@ function buildAdminShell() {
   const siteTabs = rest.find(n => n.classList && n.classList.contains("admin-tabs")); if (siteTabs) siteTabs.remove();
   const siteRest = rest.filter(n => n !== siteTabs);
   site.append(editCard, ...siteRest.filter(n => n !== editCard));
-  const ORG_TABS = [["guests", "Invités"], ["seating", "Plan de tables"], ["budget", "Budget"], ["deco", "Décoration et papeterie"], ["tasks", "Tâches"], ["timeline", "Jour J"], ["games", "Jeux"], ["notes", "Journal"]];
+  const ORG_TABS = [["guests", "Invités"], ["seating", "Plan de tables"], ["budget", "Budget"], ["deco", "Déco & papeterie"], ["tasks", "Tâches"], ["timeline", "Jour J"], ["games", "Jeux"], ["notes", "Journal"]];
   const LATER_TABS = [["trip", "Voyage de noces"], ["after", "Démarches"]];
   const orgTabs = el("div", { class: "admin-tabs", role: "group", "aria-label": "Organisation" }, ...ORG_TABS.map(([k, l]) => el("button", { type: "button", "data-org": k, "aria-pressed": "false", text: l, onclick: () => renderOrg(k) })));
   const laterTabs = el("div", { class: "admin-tabs", role: "group", "aria-label": "Après" }, ...LATER_TABS.map(([k, l]) => el("button", { type: "button", "data-org": k, "aria-pressed": "false", text: l, onclick: () => renderOrg(k) })));
