@@ -92,7 +92,7 @@ const WHO = ["Cassiana", "Matthieu", "Les deux", "Autre"];
 
 const MOMENTS_GAME = ["Après la cérémonie", "Cocktail", "Dîner", "Soirée dansante", "Fin de soirée"];
 const TRIP_BOOK = ["Vol", "Train / bus", "Hébergement", "Location de voiture", "Activité", "Restaurant", "Assurance", "Autre réservation"], TRIP_TODO = ["À faire", "Document", "Valise"];
-const TRIP_VIEWS = [["trip_chrono", "Chronologie"], ["trip_book", "Réservations"], ["trip_help", "Aide à réserver"], ["trip_reco", "Recommandations"], ["trip_days", "Itinéraire"], ["trip_todo", "À faire et valise"], ["trip_ideas", "Idées"]];
+const TRIP_VIEWS = [["trip_map", "Carte"], ["trip_chrono", "Chronologie"], ["trip_book", "Réservations"], ["trip_help", "Aide à réserver"], ["trip_reco", "Recommandations"], ["trip_days", "Itinéraire"], ["trip_todo", "À faire et valise"], ["trip_ideas", "Idées"]];
 const AFTER_PHASES = [{ k: "j1", l: "Dès le lendemain", d: 1 }, { k: "m1", l: "Dans le mois", d: 30 }, { k: "m3", l: "Sous 3 mois", d: 90 }, { k: "an", l: "Dans l'année", d: 365 }, { k: "tard", l: "Plus tard", d: null }];
 const afterPhase = r => AFTER_PHASES.some(x => x.k === r.phase) ? r.phase : "m1";
 const CATS_AFTER = ["Papiers d'identité", "Impôts et argent", "Santé et social", "Travail", "Assurances", "Logement et contrats", "Souvenirs et remerciements", "Organisation"];
@@ -146,6 +146,7 @@ const ORG = {
     { k: "email", l: "E-mail", t: "text", det: true, span: 3 }, { k: "address", l: "Adresse / horaires", t: "text", det: true, span: 3 },
     { k: "cost", l: "Frais prévus (€)", t: "number", det: true, sec: "Frais", span: 2 }, { k: "paid", l: "Déjà payé (€)", t: "number", det: true, span: 2 }, { k: "ref", l: "N° de dossier", t: "text", det: true, span: 2 },
     { k: "notes", l: "Notes", t: "long", det: true, sec: "Notes et documents", span: 6 }] },
+  trip_map: { table: "org_trip", label: "Carte du voyage", accept: () => true, defaults: {}, fields: [] },
   trip_chrono: { table: "org_trip", label: "Chronologie du voyage", accept: () => true, defaults: {}, fields: [] },
   trip_help: { table: "org_trip", label: "Aide à réserver", accept: () => true, defaults: {}, fields: [] },
   trip_reco: { table: "org_trip", label: "Recommandations", accept: () => true, defaults: {}, fields: [] },
@@ -922,14 +923,13 @@ async function tripHeader(key, all) {
   const subtitle = [dest ? dest : "", start && end ? "du " + fr(start) + " au " + fr(end) : start ? "à partir du " + fr(start) : ""].filter(Boolean).join(" · ");
   const head = el("div", { class: "card trip-head" }, el("h3", { class: "trip-title", text: "Notre voyage de noces" }), subtitle ? el("p", { class: "trip-sub", text: subtitle }) : "",
     el("div", { class: "trip-info" }, fld("Ville de départ", "text", from, "trip_from", "ex. Paris, Lagny-sur-Marne…"), fld("Destination", "text", dest, "trip_dest", "ex. Lisbonne, Japon, Corse…"), fld("Départ", "date", start, "trip_start"), fld("Retour", "date", end, "trip_end"), fld("Budget du voyage (€)", "number", budget || "", "trip_budget", "ex. 4000")),
-    el("div", { class: "trip-tabs", role: "group", "aria-label": "Voyage de noces" }, ...TRIP_VIEWS.map(([k, l]) => el("button", { type: "button", "aria-pressed": String(k === key), text: l, onclick: () => renderOrg(k) }))));
+    el("div", { class: "plan-tabs trip-tabs", role: "tablist", "aria-label": "Voyage de noces" }, ...TRIP_VIEWS.map(([k, l]) => el("button", { type: "button", role: "tab", class: "plan-tab" + (k === key ? " on" : ""), "aria-selected": String(k === key), text: l, onclick: () => renderOrg(k) }))));
   const sum = el("div", { class: "org-sum" }), chip = (label, value, cls) => sum.append(el("div", { class: "sum-chip " + (cls || "") }, el("b", { text: value }), el("span", { text: label })));
   const books = all.filter(r => TRIP_BOOK.includes(r.kind)), days = all.filter(r => r.kind === "Étape"), todo = all.filter(r => TRIP_TODO.includes(r.kind));
   const sp = (a, f) => a.reduce((t, r) => t + (Number(r[f]) || 0), 0), booked = sp(books, "price"), paid = sp(books, "paid"), planned = sp(days, "price"), total = booked + planned;
   if (start) { const d = daysBetween(todayISO(), start); chip(d > 0 ? "avant le départ" : d === 0 ? "départ" : "voyage commencé", d > 0 ? d + " j" : d === 0 ? "aujourd'hui" : "✓", "c-kid"); }
-  if (start && end && end > start) chip("nuits sur place", String(daysBetween(start, end)), "c-all");
   if (budget > 0) { chip("budget du voyage", eur(budget), "c-link"); chip(budget - total >= 0 ? "encore disponible" : "dépassement", eur(Math.abs(budget - total)), budget - total >= 0 ? "good" : "warn"); }
-  chip("réservations", String(books.length), "c-all"); chip("réservé", eur(booked), "c-alg"); if (planned) chip("activités prévues", eur(planned), "c-hand");
+  chip("réservé", eur(booked), "c-alg"); if (planned) chip("activités prévues", eur(planned), "c-hand");
   chip("payé", eur(paid), "c-ok"); if (paid > 0 && booked - paid > 0.005) chip("reste à payer", eur(booked - paid), "warn");
   if (todo.length) chip("à faire", todo.filter(r => r.done).length + " / " + todo.length, todo.every(r => r.done) ? "good" : "c-wait");
   return { head, sum, start };
@@ -961,11 +961,11 @@ function tripHelpPanel() {
   const draw = () => {
     out.replaceChildren();
     if (!o.dest) { out.append(el("p", { class: "hint", text: "Renseignez d'abord la destination en haut de la page (et les dates) : les liens se remplissent tout seuls." })); return; }
-    helpGroups({ ...o, near: near.value.trim() }).forEach(g => out.append(el("div", { class: "help-g" }, el("h4", { text: g.t }), el("p", { class: "hint", text: g.d }), el("div", { class: "help-l" }, ...g.l.map(([t, u]) => el("a", { class: "btn small", href: u, target: "_blank", rel: "noopener noreferrer", text: "↗ " + t }))))));
+    helpGroups({ ...o, near: near.value.trim() }).forEach(g => out.append(el("div", { class: "help-g hg" }, el("h4", { text: g.t, title: g.d }), el("div", { class: "help-l" }, ...g.l.map(([t, u]) => el("a", { class: "hl", href: u, target: "_blank", rel: "noopener noreferrer", title: t, text: t.replace(/ \(carte\)$/, "").replace(/ près de « .* »/, " autour").replace(/^Tous les moyens de transport \(Rome2Rio\)$/, "Rome2Rio").replace(/^Itinéraire en transports \(Google Maps\)$/, "Itinéraire").replace(/ \(.*\)$/, "") }))))));
   };
   near.addEventListener("input", draw);
-  box.append(el("p", { class: "help-intro", text: "Les liens ci-dessous ouvrent les sites de réservation avec " + (o.dest ? "« " + o.dest + " »" : "votre destination") + (o.start ? ", vos dates (" + frDate(o.start) + (o.end ? " → " + frDate(o.end) : "") + ")" : "") + " et 2 voyageurs déjà renseignés. Comparez, puis ajoutez ce que vous réservez dans l'onglet Réservations." }),
-    el("label", { class: "help-near" }, el("span", { text: "Chercher autour d'un lieu précis (facultatif)" }), near), out);
+  near.placeholder = "Autour de… (quartier, plage, adresse)";
+  box.append(near, out);
   draw();
   return box;
 }
@@ -1062,6 +1062,46 @@ function helpFor(r) {
 const helpRow = r => { const L = helpFor(r); return L.length ? el("div", { class: "help-row" }, el("span", { text: "Chercher :" }), ...L.map(([t, u]) => el("a", { href: u, target: "_blank", rel: "noopener noreferrer", text: t + " ↗" }))) : ""; };
 const tripHeaderStart = async () => { try { return ((await store.getSetting("trip_start")) || "").trim(); } catch { return ""; } };
 const TRIP_COL = { "Vol": "#4a78a8", "Train / bus": "#6f8fa8", "Hébergement": "#5a7a2a", "Location de voiture": "#8a8a70", "Activité": "#c58a4a", "Restaurant": "#a3392a", "Assurance": "#7d6a9a", "Autre réservation": "#8d8d80", "Étape": "#c0605a" };
+/* Carte du road trip : étapes géocodées (OpenStreetMap / Nominatim), reliées dans l'ordre des dates (Leaflet chargé à la demande) */
+const geoCache = (() => { try { return JSON.parse(localStorage.getItem("mariage:geo") || "{}"); } catch { return {}; } })();
+async function geocode(q) {
+  const k = norm(q); if (k in geoCache) return geoCache[k];
+  try { const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "fr" } }); const j = await r.json(); geoCache[k] = j[0] ? [Number(j[0].lat), Number(j[0].lon)] : null; try { localStorage.setItem("mariage:geo", JSON.stringify(geoCache)); } catch {} return geoCache[k]; } catch { return null; }
+}
+function loadLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  return new Promise((res, rej) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.append(css);
+    const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; sc.onload = () => res(window.L); sc.onerror = () => rej(new Error("leaflet")); document.head.append(sc);
+  });
+}
+function tripMapPanel(all) {
+  const box = el("section", { class: "tmap" });
+  const steps = []; const seen = new Set();
+  const push = (label, place, date) => { const q = String(place || "").trim(); if (!q) return; const k = norm(q) + "|" + (date || ""); if (seen.has(k)) return; seen.add(k); steps.push({ label, q, date }); };
+  if (tripSet.from) push("Départ", tripSet.from, "");
+  all.filter(r => r.place && (TRIP_BOOK.includes(r.kind) || r.kind === "Étape")).sort((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")) || String(a.time || "").localeCompare(String(b.time || ""))).forEach(r => push(r.title, r.place, r.date));
+  if (tripSet.dest && !steps.some(x => norm(x.q) === norm(tripSet.dest))) push("Destination", tripSet.dest, tripSet.start);
+  if (!steps.length) { box.append(el("p", { class: "empty", text: "Renseignez la destination et ajoutez des étapes avec un lieu : le road trip s'affichera ici sur la carte." })); return box; }
+  const mapEl = el("div", { class: "tmap-map" }, el("p", { class: "hint", text: "Chargement de la carte…" })), list = el("ol", { class: "tmap-list" });
+  steps.forEach((x, i) => list.append(el("li", {}, el("span", { class: "tmap-n", text: String(i + 1) }), el("div", {}, el("b", { text: x.q }), el("small", { text: [x.date ? frDate(x.date) : "", x.label !== x.q ? x.label : ""].filter(Boolean).join(" · ") })))));
+  const route = "https://www.google.com/maps/dir/" + steps.map(x => encodeURIComponent(x.q)).join("/");
+  box.append(el("div", { class: "tmap-grid" }, mapEl, el("div", { class: "tmap-side" }, list, el("a", { class: "btn small solid", href: route, target: "_blank", rel: "noopener noreferrer", text: "Ouvrir l'itinéraire dans Google Maps" }))));
+  (async () => {
+    try {
+      const L = await loadLeaflet(), pts = [];
+      for (const x of steps) { const c = await geocode(x.q); if (c) pts.push({ ...x, c }); if (!(norm(x.q) in geoCacheDone)) { geoCacheDone[norm(x.q)] = 1; await new Promise(r => setTimeout(r, 120)); } }
+      if (!mapEl.isConnected) return; mapEl.replaceChildren();
+      if (!pts.length) { mapEl.append(el("p", { class: "hint", text: "Lieux introuvables sur la carte : précisez les noms (ville, pays)." })); return; }
+      const map = L.map(mapEl, { scrollWheelZoom: false }); L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+      pts.forEach((p, i) => L.marker(p.c, { icon: L.divIcon({ className: "tmap-pin", html: "<span>" + (steps.indexOf(steps.find(s2 => s2.q === p.q)) + 1) + "</span>", iconSize: [30, 30] }) }).addTo(map).bindPopup("<b>" + p.q.replace(/</g, "&lt;") + "</b>"));
+      if (pts.length > 1) L.polyline(pts.map(p => p.c), { color: "#b5586e", weight: 4, dashArray: "8 8" }).addTo(map);
+      map.fitBounds(pts.map(p => p.c), { padding: [30, 30], maxZoom: 9 });
+    } catch { if (mapEl.isConnected) mapEl.replaceChildren(el("p", { class: "hint", text: "Carte indisponible hors connexion. Utilisez le bouton Google Maps." })); }
+  })();
+  return box;
+}
+const geoCacheDone = {};
 function tripChrono(all, start) {
   const ev = [];
   all.forEach(r => {
@@ -1744,7 +1784,7 @@ function tasksCalendar(rows, M) {
   return box;
 }
 async function renderOrgInner(key) {
-  if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
+  if (key === "trip") key = orgState.tripView || "trip_map";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
   const tok = ++orgTok;
   orgState.key = key;
@@ -1805,6 +1845,7 @@ async function renderOrgInner(key) {
   else if (key === "games" && (orgState.gamesView || "prog") === "prog") { clearHost(); host.append(gamesTabs(), orgSummary(key, rows, null), rows.length ? gamesBoard(rows, "prog") : el("p", { class: "empty", text: "Aucun jeu retenu. Ouvrez « Gestion des jeux »." })); return; }
   else { sumBox = orgSummary(key, rows, decoS); clearHost(); if (planCtx) host.append(planTabs(planCtx)); if (key === "games") host.append(gamesTabs()); host.append(sumBox); }
   if (rmCtx) host.append(roadmapPanel(rmCtx));
+  if (key === "trip_map") { host.append(tripMapPanel(tripAll)); return; }
   if (key === "trip_help") { host.append(tripHelpPanel()); return; }
   if (key === "trip_reco") { host.append(tripRecoPanel(tripAll)); return; }
   if (key === "trip_chrono") {
@@ -1977,9 +2018,13 @@ async function renderOrgInner(key) {
         cb.addEventListener("click", e => e.stopPropagation());
         cb.addEventListener("change", async () => { try { await orgStore.update(M.table, r.id, { done: cb.checked }); r.done = cb.checked; renderOrg(key); } catch (e) { cb.checked = !cb.checked; showToast(orgErr(e)); } });
         const late = !r.done && r.due && r.due < todayISO(), cs = Number(r.cost) || 0, pd = Number(r.paid) || 0, files = Array.isArray(r.files) ? r.files.length : 0;
-        const meta = [r.cat, r.who && r.who !== "Les deux" ? r.who : "", r.due ? "pour le " + frDate(r.due) : "", files ? files + " pièce" + (files > 1 ? "s" : "") + " jointe" + (files > 1 ? "s" : "") : ""].filter(Boolean).join(" · ");
-        return [el("span", { class: "af-t" + (r.done ? " done" : late ? " late" : "") }, cb, el("b", { text: r.title })), el("span", { class: "sm", text: meta }), el("span", { class: "num", text: cs ? eur2(cs) : "" }),
-          el("span", { class: "st-badge " + (r.done ? "ok" : late ? "no" : ""), text: r.done ? "Fait" : late ? "En retard" : cs > 0 && pd >= cs - 0.005 ? "Payé" : "À faire" })];
+        const tags = el("span", { class: "af-tags" },
+          el("span", { class: "af-tagw w1" }, r.cat ? el("span", { class: "gl-b catb", style: "--c2:" + catCol(r.cat), text: r.cat }) : ""),
+          el("span", { class: "af-tagw w2" }, r.who ? el("span", { class: "gl-b who-" + norm(r.who).replace(/\s+/g, ""), text: r.who }) : ""),
+          el("span", { class: "af-tagw w3" }, r.due ? el("span", { class: "gl-b" + (late ? " ln-late" : "") }, uic("calendrier", 12), " " + frDate(r.due)) : ""),
+          el("span", { class: "af-tagw w4" }, cs > 0 ? el("span", { class: "gl-b fee " + (pd >= cs - 0.005 ? "ok" : pd > 0 ? "part" : "no"), title: "Frais prévus", text: eur2(cs) }) : ""),
+          el("span", { class: "af-tagw w5" }, isUrl(r.link) ? el("span", { class: "gl-b dc-l" }, uic("lien", 12), " " + hostOf(r.link)) : "", files ? el("span", { class: "gl-b", title: files + " pièce(s) jointe(s)" }, uic("fichier", 12), " " + files) : "", r.phone || r.contact ? el("span", { class: "gl-b", title: r.contact || r.phone }, uic("telephone", 12)) : ""));
+        return [el("span", { class: "af-t" + (r.done ? " done" : late ? " late" : "") }, cb, el("b", { text: r.title })), tags, el("span", {}), el("span", { class: "st-badge " + (r.done ? "ok" : late ? "no" : "wait"), text: r.done ? "Fait" : late ? "En retard" : cs > 0 && pd >= cs - 0.005 ? "Payé" : "À faire" })];
       }
       if (key === "trip_book") { const pr = Number(r.price) || 0, pd = Number(r.paid) || 0, st = pr > 0 && pd >= pr - 0.005 ? "Payé" : pd > 0 ? "Partiel" : pr > 0 ? "À payer" : "", dts = [r.date ? frDate(r.date) : "", r.end_date ? "→ " + frDate(r.end_date) : ""].filter(Boolean).join(" ");
         return [el("b", { text: r.title }), el("span", { class: "sm" }, [r.kind, dts, r.place].filter(Boolean).join(" · ") + (isUrl(r.link) ? "  " : ""), linkA()), el("span", { class: "num", text: pr ? eur2(pr) : "" }), el("span", { class: "st-badge " + (st === "Payé" ? "ok" : st === "Partiel" ? "wait" : st ? "no" : ""), text: st || "—" })]; }
@@ -2003,7 +2048,7 @@ async function renderOrgInner(key) {
       if (key === "after" && afterPhase(r) !== lastCat) { lastCat = afterPhase(r); list.append(afterPhaseHead(lastCat, rows)); }
       if (key === "budget") { const tgt = bdState(r) === "paid" ? hist : list, k = tgt === hist ? "h" : "l"; if (lastBd[k] !== r.cat) { lastBd[k] = r.cat; const inCat = rows.filter(x => x.cat === r.cat && (bdState(x) === "paid") === (tgt === hist)), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), pdc = inCat.reduce((a, x) => a + (Number(x.paid) || 0), 0); tgt.append(el("div", { class: "org-grp bd-grp", style: "--c2:" + catCol(r.cat) }, el("span", { text: r.cat || "Sans poste" }), el("span", { class: "num", text: eur(sub) }), el("span", { class: "num", text: pdc ? eur(pdc) : "" }), el("span", { class: "num", text: "" }))); } }
       if (key === "vendors" && r.role !== lastCat) { lastCat = r.role; list.append(el("h3", { class: "org-grp", style: "color:" + catCol(r.role || "Autre") + ";border-color:" + catCol(r.role || "Autre"), text: (r.role || "Autre") + " · " + rows.filter(x => x.role === r.role).length })); }
-      const card = el("details", { class: "card org-card" + (key === "budget" ? " bd-" + bdState(r) : "") + " " + cardTone(key, r), style: key === "games" ? "--c2:" + catCol(r.moment || "x") : key === "vendors" ? "--c2:" + catCol(r.role || "Autre") : "", "data-rid": r.id });
+      const card = el("details", { class: "card org-card" + (key === "budget" ? " bd-" + bdState(r) : "") + " " + cardTone(key, r) + (key === "after" ? " af-" + (r.done ? "done" : (r.due && r.due < todayISO()) ? "late" : afterPhase(r)) : ""), style: key === "games" ? "--c2:" + catCol(r.moment || "x") : key === "vendors" ? "--c2:" + catCol(r.role || "Autre") : "", "data-rid": r.id });
       if (orgOpen.has(r.id)) card.open = true;
       card.addEventListener("toggle", () => { if (card.open) orgOpen.add(r.id); else orgOpen.delete(r.id); });
       const head = el("summary", { class: "org-sum-row" }); const fill = () => head.replaceChildren(...sumFor(r)); fill();
