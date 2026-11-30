@@ -353,6 +353,15 @@ document.addEventListener("keydown", e => {
   const org = document.querySelector("#org-body"); if (!org || org.closest("[hidden]")) return;
   e.preventDefault(); gUndoRun();
 });
+/* La fenêtre d'ajout (bouton +) se ferme en cliquant ailleurs sur la page ou avec Échap */
+const closeAddPanels = e => {
+  const path = e && e.composedPath ? e.composedPath() : [];
+  if (path.some(n => n && n.id === "org-fab")) return;
+  const a = document.querySelector("#org-body details.org-addbox[open]"); if (a && !path.includes(a)) a.open = false;
+  const g = document.querySelector(".gl-add:not([hidden])"); if (g && !path.includes(g)) g.hidden = true;
+};
+document.addEventListener("click", closeAddPanels);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeAddPanels(null); });
 const orgStore = {
   async list(t) { const { data, error } = await remote.from(t).select("*"); if (error) throw error; return data || []; },
   async insert(t, rows) { if (t === "org_tables") histPush(); if (t === "org_guests") scheduleSheetSync(); const { data, error } = await remote.from(t).insert(rows).select(); if (error) throw error; if (!data || !data.length) throw { code: "42501", message: "row-level security" }; if (gCan()) gRecord({ k: "delete", t, ids: data.map(r => r.id) }); return data; },
@@ -797,6 +806,10 @@ async function seatPlan(rows) {
     if (!free) { plan.style.height = ""; plan.style.width = ""; tabs.forEach(({ t }) => { t.style.left = ""; t.style.top = ""; }); return; }
     const auto = autoPos(); tabs.forEach(({ r }) => { if (!layout[r.id]) layout[r.id] = { ...auto[r.id] }; });
     if (resolveOverlaps(typeof fixedId === "string" ? fixedId : null)) saveLayout();
+    if (!editing && tabs.length) {   // recalage : aucune marge vide en haut ou à gauche du plan
+      const mnx = Math.min(...tabs.map(({ r }) => layout[r.id].x)), mny = Math.min(...tabs.map(({ r }) => layout[r.id].y));
+      if (mnx > 30 || mny > 30) { const dx = mnx > 30 ? mnx - 10 : 0, dy = mny > 30 ? mny - 10 : 0; tabs.forEach(({ r }) => { layout[r.id].x -= dx; layout[r.id].y -= dy; }); saveLayout(); }
+    }
     let mw = 0, mh = 0;
     tabs.forEach(({ r, t, W, H }) => { const p = layout[r.id] || auto[r.id]; t.style.left = p.x + "px"; t.style.top = p.y + "px"; mw = Math.max(mw, p.x + W); mh = Math.max(mh, p.y + H); });
     plan.style.width = Math.max(mw + 10, 320) + "px"; plan.style.height = (mh + 20) + "px";
@@ -1636,11 +1649,12 @@ function linesView(cfg) {
 }
 const tlMins = t => { if (!t) return null; const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
 const tlDur = r => { const a = tlMins(r.time), b = tlMins(r.end_time); if (a == null || b == null || b <= a) return ""; const d = b - a; return d >= 60 ? Math.floor(d / 60) + " h" + (d % 60 ? " " + String(d % 60).padStart(2, "0") : "") : d + " min"; };
+const slotW = (node, w) => el("span", { class: "slotw", style: "width:" + w + "px" }, node || "");
 function lineCfg(key, M, rows) {
   if (key === "timeline") return { key, M, rows, titleKey: "title", color: r => KIND_COL[r.kind] || KIND_COL["Autre"],
     lead: r => el("span", { class: "ln-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("small", { text: "→ " + rmHm(r.end_time) }) : ""),
     title: r => el("b", { class: "ln-title", text: r.title || "—" }),
-    badges: r => [r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", r.place ? el("span", { class: "gl-b" }, uic("lieu", 13), " " + r.place) : "", r.game ? el("span", { class: "gl-b" }, uic("fete", 14), " " + r.game) : "", tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : ""],
+    badges: r => [slotW(r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", 130), slotW(tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : "", 80), slotW(r.place ? el("span", { class: "gl-b" }, uic("lieu", 13), " " + r.place) : "", 260), slotW(r.game ? el("span", { class: "gl-b" }, uic("fete", 14), " " + r.game) : "", 170)],
     kv: r => [["Lieu", r.place], ["Jeu / activité", r.game], ["Qui", r.who], ["Notes", r.notes]] };
   const late = r => !r.done && r.due && r.due < todayISO();
   const monthOf = r => { if (statusOf(r) === "Terminé") return "Terminées"; if (!r.due) return "Sans échéance"; const d = new Date(r.due + "T12:00:00"); const m = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return m.charAt(0).toUpperCase() + m.slice(1); };
@@ -1656,7 +1670,7 @@ function lineCfg(key, M, rows) {
       return el("span", { class: "ln-check" }, cb, tile);
     },
     title: r => el("b", { class: "ln-title" + (statusOf(r) === "Terminé" ? " done" : ""), text: r.title || "—" }),
-    badges: r => [r.cat ? el("span", { class: "gl-b catb", style: "--c2:" + catCol(r.cat), text: r.cat }) : "", r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, uic("calendrier", 14), " " + frDate(r.due) + (statusOf(r) === "Terminé" ? "" : " · " + rel(r))) : "", r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : ""],
+    badges: r => [slotW(r.cat ? el("span", { class: "gl-b catb", style: "--c2:" + catCol(r.cat), text: r.cat }) : "", 200), slotW(r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, uic("calendrier", 14), " " + frDate(r.due) + (statusOf(r) === "Terminé" ? "" : " · " + rel(r))) : "", 235), slotW(r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : "", 100)],
     pill: r => ({ text: late(r) ? "En retard" : statusOf(r), color: late(r) ? "#b3402f" : null }),
     quick: (r, upd) => el("div", { class: "tk-quick" }, el("div", {}, el("span", { class: "gl-ql", text: "Échéance" }), (() => { const d = el("input", { type: "date", "aria-label": "Échéance", class: "tk-date" }); d.value = r.due || ""; d.addEventListener("change", async () => { try { await orgStore.update(M.table, r.id, { due: d.value || null }); r.due = d.value || null; renderOrg("tasks"); } catch (e) { showToast(orgErr(e)); } }); return d; })()), el("div", {}, el("span", { class: "gl-ql", text: "Avancement" }), el("div", { class: "gl-seg" }, ...STATUS_TASK.map(st => el("button", { type: "button", class: "gl-sb" + (statusOf(r) === st ? " on" : ""), style: "--c:" + ({ "À faire": "#8a8a7a", "En cours": "#3d6a97", "En attente de retour": "#c58a1a", "Terminé": "#3f7d3a" }[st]), text: st, onclick: () => upd(r, { status: st }) }))))),
     kv: r => [["Qui", r.who], ["Catégorie", r.cat], ["Notes", r.notes]] };
@@ -1951,7 +1965,7 @@ async function renderOrgInner(key) {
         const cb = el("input", { type: "checkbox", "aria-label": "Payé", title: done ? "Payé : décocher pour remettre dans les achats à faire" : "Cocher quand c'est payé (reprend prix à l'unité × nombre)" }); cb.checked = done;
         cb.addEventListener("click", e => e.stopPropagation());
         cb.addEventListener("change", async () => { try { const patch = decoPatch(r, "bought", cb.checked); await orgStore.update(M.table, r.id, patch); Object.assign(r, patch); renderOrg(key); } catch (e) { cb.checked = !cb.checked; showToast(orgErr(e)); } });
-        const chips = el("span", { class: "dc-chips" }, el("span", { class: "gl-b dc-q", title: "Nombre d'articles", text: "× " + (r.qty || 0) }), r.unit ? el("span", { class: "gl-b dc-u", title: "Prix à l'unité", text: eur2(r.unit) + " / u" }) : "", isUrl(r.link) ? el("a", { class: "gl-b dc-l", href: r.link, target: "_blank", rel: "noopener noreferrer", title: r.link, onclick: e => e.stopPropagation() }, uic("lien", 13), " " + hostOf(r.link)) : "");
+        const chips = el("span", { class: "dc-chips" }, el("span", { class: "gl-b dc-q", title: "Nombre d'articles", text: "× " + (r.qty || 0) }), r.unit ? el("span", { class: "gl-b dc-u", title: "Prix à l'unité", text: eur2(r.unit) + " / u" }) : el("span", {}), isUrl(r.link) ? el("a", { class: "gl-b dc-l", href: r.link, target: "_blank", rel: "noopener noreferrer", title: r.link, onclick: e => e.stopPropagation() }, uic("lien", 13), " " + hostOf(r.link)) : el("span", {}));
         return [el("span", { class: "af-t" + (done ? " done" : "") }, cb, decoThumb(r), el("b", { text: r.name })), chips, el("span", { class: "num dc-tot" + (done ? " paid" : ""), text: eur2(done ? real : tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "sale" : done ? "ok" : "todo"), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : done ? "Payé" : "À acheter" })];
       }
       if (key === "budget") { const est = Number(r.estimated) || 0, pd = Number(r.paid) || 0, left = est - pd; return [el("span", { class: "bd-name" }, el("b", { text: r.item }), Number(r.family) > 0 ? el("small", { class: "gl-b", title: "Pris en charge par la famille" }, uic("famille", 14), " " + eur(r.family)) : ""), el("span", { class: "num", text: est ? eur(est) : "—" }), el("span", { class: "num pay " + payCls(est, pd), text: pd ? eur(pd) : "—" }), el("span", { class: "num bd-left" + (left > 0.5 ? " due" : left < -0.5 ? " over" : " ok"), text: est || pd ? (Math.abs(left) < 0.5 ? "✓" : eur(left)) : "" })]; }
