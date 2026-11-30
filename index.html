@@ -947,6 +947,15 @@ body{--ink:#2f3012}
 .ln-check{gap:8px!important}.ln-check input{width:16px!important;height:16px!important}
 .ln-item .gl-badges{flex:1 1 0!important;min-width:0;overflow:hidden}.ln-title{flex:0 1 300px!important;min-width:120px}.ln-item .gl-pill{flex:none}
 .ln-time{min-width:84px}.ln-time .ln-end{font-size:.98rem;color:#2a2c0c;opacity:.9;font-weight:600}.ln-time small{font-style:italic;opacity:.5}
+.tcal{display:grid;gap:8px}.tcal-head{display:flex;align-items:center;gap:10px}.tcal-head h3{flex:1;margin:0;text-align:center;color:var(--ac)}
+.tcal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.tcal-dow{text-align:center;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;opacity:.65;padding:2px}
+.tcal-day{min-height:96px;background:var(--paper-2);border-radius:10px;padding:4px 5px;display:flex;flex-direction:column;gap:3px;min-width:0}.tcal-day.off{background:transparent}
+.tcal-day>b{font-size:.82rem;opacity:.75}.tcal-day.today{outline:2px solid var(--ac);background:#fff}.tcal-day.wed{background:#f3dfe4;outline:2px solid #b5586e}
+.tcal-w{font-size:.7rem;font-weight:700;color:#b5586e}
+.tcal-t{min-height:0;text-align:left;border:0;border-left:4px solid var(--c);border-radius:4px;background:color-mix(in srgb,var(--c) 16%,#fff);color:#2a2c0c;font:inherit;font-size:.72rem;padding:2px 5px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.tcal-more{opacity:.6;font-size:.7rem}
+@media(max-width:700px){.tcal-day{min-height:62px}.tcal-t{font-size:.62rem}}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2750,7 +2759,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300914"></script>
+<script src="organisation.js?v=202611300915"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

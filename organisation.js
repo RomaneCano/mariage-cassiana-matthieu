@@ -570,7 +570,7 @@ function orgSummary(key, rows, deco) {
     const placed = rows.reduce((a, r) => a + String(r.guests || "").split("\n").filter(x => x.trim()).length, 0), cap = rows.reduce((a, r) => a + (Number(r.capacity) || 0), 0);
     chip("tables", String(rows.length), "c-all"); chip("invités placés", String(placed), "c-ok"); chip("places", String(cap), cap && placed > cap ? "warn" : "c-link"); if (cap && placed <= cap) chip("places libres", String(cap - placed), "c-wait");
   } else if (key === "timeline") {
-    chip("étapes", String(rows.length), "c-all"); const nPl = rows.filter(r => r.game).length; if (rows.length) chip("jeux placés", String(nPl), "c-alg");
+    chip("étapes", String(rows.length), "c-all"); 
   }
   if (key === "tasks") box.append(visBar([[rows.filter(r => statusOf(r) === "Terminé").length, "#3f7d3a", "Terminées"], [rows.filter(r => statusOf(r) === "En cours").length, "#3d6a97", "En cours"], [rows.filter(r => statusOf(r) === "En attente de retour").length, "#c58a1a", "En attente"], [rows.filter(r => statusOf(r) === "À faire").length, "#b8b4a0", "À faire"]]));
   if (key === "budget") { const pdd = rows.reduce((a, r) => a + (Number(r.paid) || 0), 0) + (deco ? deco.paid : 0), est = rows.reduce((a, r) => a + (Number(r.estimated) || 0), 0) + (deco ? deco.total : 0); box.append(visBar([[Math.min(pdd, est), "#3f7d3a", "Payé"], [Math.max(0, est - pdd), "#d9a79e", "Reste à payer"]])); }
@@ -1666,7 +1666,7 @@ function lineCfg(key, M, rows) {
       const cb = el("input", { type: "checkbox", "aria-label": "Fait" }); cb.checked = statusOf(r) === "Terminé"; cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", () => upd(r, { done: cb.checked }));
       const d = r.due ? new Date(r.due + "T12:00:00") : null, n = r.due ? daysBetween(todayISO(), r.due) : null, done = statusOf(r) === "Terminé";
       const tone = done ? "done" : !d ? "none" : n < 0 ? "late" : n <= 14 ? "soon" : "far";
-      const tile = el("span", { class: "tk-tile " + tone, title: d ? frDate(r.due) : "Sans échéance" }, d ? el("small", { text: d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "") }) : el("small", { text: "date" }), el("b", { text: d ? String(d.getDate()) : "—" }), d && d.getFullYear() !== new Date().getFullYear() ? el("em", { text: String(d.getFullYear()).slice(2) }) : "");
+      const tile = el("span", { class: "tk-tile " + tone, title: d ? frDate(r.due) : "Sans échéance" }, d ? el("small", { text: d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "") }) : el("small", { text: "date" }), el("b", { text: d ? String(d.getDate()) : "—" }), d ? el("em", { text: String(d.getFullYear()) }) : "");
       return el("span", { class: "ln-check" }, cb, tile);
     },
     title: r => el("b", { class: "ln-title" + (statusOf(r) === "Terminé" ? " done" : ""), text: r.title || "—" }),
@@ -1717,6 +1717,33 @@ const cardTone = (key, r) => {
   return "";
 };
 const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "lien"; } };
+/* Vue calendrier des tâches : un mois à la fois, chaque tâche sur son jour d'échéance */
+function tasksCalendar(rows, M) {
+  const now = new Date(), st = orgState.cal || (orgState.cal = { y: now.getFullYear(), m: now.getMonth() });
+  const first = new Date(st.y, st.m, 1), startOff = (first.getDay() + 6) % 7, days = new Date(st.y, st.m + 1, 0).getDate();
+  const iso = d => st.y + "-" + String(st.m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  const by = {}; rows.forEach(r => { if (r.due) (by[r.due] = by[r.due] || []).push(r); });
+  const tone = r => { const late = statusOf(r) !== "Terminé" && r.due < todayISO(); return late ? "#b3402f" : statusOf(r) === "Terminé" ? "#3f7d3a" : statusOf(r) === "En cours" ? "#3d6a97" : statusOf(r) === "En attente de retour" ? "#c58a1a" : "#8a8a7a"; };
+  const go = d => { const n = new Date(st.y, st.m + d, 1); st.y = n.getFullYear(); st.m = n.getMonth(); renderOrg("tasks"); };
+  const title = first.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const box = el("div", { class: "tcal" }, el("div", { class: "tcal-head" },
+    el("button", { type: "button", class: "ibtn", title: "Mois précédent", "aria-label": "Mois précédent", onclick: () => go(-1) }, el("span", { class: "rot-l" }, uic("haut", 18))),
+    el("h3", { text: title.charAt(0).toUpperCase() + title.slice(1) }),
+    el("button", { type: "button", class: "ibtn", title: "Mois suivant", "aria-label": "Mois suivant", onclick: () => go(1) }, el("span", { class: "rot-r" }, uic("haut", 18))),
+    el("button", { type: "button", class: "btn small", text: "Aujourd'hui", onclick: () => { st.y = now.getFullYear(); st.m = now.getMonth(); renderOrg("tasks"); } })));
+  const grid = el("div", { class: "tcal-grid" }, ...["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map(d => el("div", { class: "tcal-dow", text: d })));
+  for (let i = 0; i < startOff; i++) grid.append(el("div", { class: "tcal-day off" }));
+  for (let d = 1; d <= days; d++) {
+    const key = iso(d), list = by[key] || [], cell = el("div", { class: "tcal-day" + (key === todayISO() ? " today" : "") + (key === WEDDING_ISO ? " wed" : "") }, el("b", { text: String(d) }));
+    if (key === WEDDING_ISO) cell.append(el("span", { class: "tcal-w", text: "Mariage" }));
+    list.slice(0, 4).forEach(r => cell.append(el("button", { type: "button", class: "tcal-t", style: "--c:" + tone(r), title: r.title + " · " + statusOf(r), text: r.title, onclick: () => { orgOpen.add(r.id); orgState.taskView = "list"; renderOrg("tasks"); } })));
+    if (list.length > 4) cell.append(el("small", { class: "tcal-more", text: "+ " + (list.length - 4) + " autres" }));
+    grid.append(cell);
+  }
+  box.append(grid);
+  const none = rows.filter(r => !r.due).length; if (none) box.append(el("p", { class: "hint", text: none + " tâche" + (none > 1 ? "s" : "") + " sans échéance (visibles dans la vue liste)." }));
+  return box;
+}
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
@@ -1799,7 +1826,8 @@ async function renderOrgInner(key) {
     const st = el("select", { "aria-label": "Afficher" }, el("option", { value: "all", text: "Toutes" }), el("option", { value: "todo", text: "Non terminées" }), ...STATUS_TASK.map(x => el("option", { value: "s:" + x, text: x }))); st.value = orgState.filter.status;
     const ct = el("select", { "aria-label": "Catégorie" }, el("option", { value: "", text: "Toutes les catégories" }), ...ORG.tasks.fields.find(f => f.k === "cat").o.map(c => el("option", { value: c, text: c }))); ct.value = orgState.filter.cat;
     st.addEventListener("change", () => { orgState.filter.status = st.value; renderOrg(key); }); ct.addEventListener("change", () => { orgState.filter.cat = ct.value; renderOrg(key); });
-    bar.append(st, ct);
+    const vb = (v, ic, t) => el("button", { type: "button", class: "ibtn" + ((orgState.taskView || "list") === v ? " on" : ""), title: t, "aria-label": t, onclick: () => { orgState.taskView = v; renderOrg("tasks"); } }, uic(ic, 18));
+    bar.append(st, ct, el("span", { class: "ibtn-grp" }, vb("list", "liste", "Vue liste"), vb("cal", "agenda", "Vue calendrier")));
   }
   if (key === "after") {
     const st = el("select", { "aria-label": "Afficher" }, ...[["all", "Toutes"], ["todo", "À faire"], ["done", "Faites"]].map(([v, t]) => el("option", { value: v, text: t }))); st.value = orgState.filter.astat || "all";
@@ -2019,6 +2047,7 @@ async function renderOrgInner(key) {
     if (key === "deco" && rows.length) host.append(saleFold(rows));   // revente : section repliée en bas de page, pour plus tard
     return;
   }
+  if (key === "tasks" && orgState.taskView === "cal") { host.append(tasksCalendar(rows.filter(r => (orgState.filter.status === "all" || (orgState.filter.status.startsWith("s:") ? statusOf(r) === orgState.filter.status.slice(2) : orgState.filter.status === "done" ? r.done : !r.done)) && (!orgState.filter.cat || r.cat === orgState.filter.cat)), M)); return; }
   if (key === "timeline" || key === "tasks") { host.append(linesView(lineCfg(key, M, shown))); return; }
   const table = el("table", { class: "org-table" + (key === "guests" ? " guests" : "") });
   table.append(el("thead", {}, el("tr", {}, ...M.fields.map(f => el("th", { text: f.l })), ...(key === "seating" ? [el("th", { text: "Ordre" })] : []), ...(key === "after" ? [el("th", { text: "Ouvrir" })] : []), ...(key === "guests" ? [el("th", { text: "Envoi de l'invitation" })] : []), el("th", {}))));
@@ -2440,6 +2469,7 @@ Object.assign(ICONS, {
   "ui-cible": '<circle cx="32" cy="32" r="14" class="ln"/><path d="M32 8v12M32 44v12M8 32h12M44 32h12" class="ln"/><circle cx="32" cy="32" r="2.4" class="dot"/>',
   "ui-fermer": '<path d="M17 17l30 30M47 17L17 47" class="ln"/>',
   "ui-idee": '<path d="M23 40c-6-4-9-9-9-15a18 18 0 0 1 36 0c0 6-3 11-9 15v6H23z" class="ln"/><path d="M26 53h12M29 59h6" class="ln"/>',
+  "ui-agenda": '<rect x="9" y="12" width="46" height="42" rx="5" class="ln"/><path d="M9 25h46M23 8v8M41 8v8M20 34h6M30 34h6M40 34h6M20 44h6M30 44h6" class="ln"/>',
   "ui-cadenas": '<rect x="14" y="28" width="36" height="26" rx="5" class="ln"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" class="ln"/>',
 });
 const uic = (name, size) => { const s = el("span", { class: "ico", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 64 64" width="' + (size || 18) + '" height="' + (size || 18) + '" aria-hidden="true">' + ICONS["ui-" + name] + "</svg>"; return s; };
