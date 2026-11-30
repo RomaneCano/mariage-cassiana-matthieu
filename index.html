@@ -1011,6 +1011,19 @@ body{--ink:#2f3012}
 .sel-mode .sel-box{accent-color:#b3402f;width:20px!important;height:20px!important;outline:2px solid #b3402f;outline-offset:2px;border-radius:4px;cursor:pointer}
 .sel-mode .org-card,.sel-mode .gl-item{box-shadow:inset 0 0 0 1px rgba(179,64,47,.25)}
 .sel-mode .org-card:has(.sel-box:checked),.sel-mode .gl-item:has(.sel-box:checked){box-shadow:inset 0 0 0 3px #b3402f}
+/* Édition des textes : contours discrets, barre compacte */
+body.editing [data-ed]{outline:0!important;border-radius:4px;transition:background .12s}
+body.editing [data-ed]:hover{background:rgba(118,119,63,.14)}
+body.editing [data-ed].ed-active,body.editing [data-ed]:focus{outline:2px solid var(--olive)!important;outline-offset:3px;background:#fffdf3}
+body.editing .mk{outline:0!important;background:none}
+#edit-bar{max-height:none;padding:6px max(14px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.ed-row{margin-bottom:4px;flex-wrap:nowrap}.ed-target{flex:1 1 auto;font-size:.8rem}
+.ed-tools{flex-wrap:nowrap;gap:8px 12px;overflow-x:auto;padding-bottom:2px}
+.ed-f{gap:1px;font-size:.62rem;flex:none}.ed-f select{min-height:30px;min-width:110px;padding:2px 6px;font-size:.8rem}.ed-f input[type=range]{width:90px}
+.ed-g button{min-width:30px;height:30px;padding:0 6px;font-size:.8rem}.ed-g .sw{min-width:20px;width:20px;height:20px}.ed-colors input[type=color]{width:30px;height:30px}
+#edit-bar .btn{min-height:30px;padding:2px 12px;font-size:.8rem}
+body.editing{padding-bottom:110px}
+body.editing #org-fab{display:none!important}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2604,7 +2617,7 @@ function setTarget(n){
   if (lastEd) lastEd.classList.remove("ed-active");
   lastEd = n; n.classList.add("ed-active");
   $("#ed-tools").disabled = false;
-  $("#ed-target").textContent = "Texte sélectionné : « " + (n.dataset.orig || "").slice(0, 48) + " »";
+  $("#ed-target").textContent = "Paragraphe : « " + n.textContent.trim().slice(0, 40) + "… »";
   const st = getStyle(n.dataset.key), cs = getComputedStyle(n);
   const sel = $("#ed-font"); sel.value = st.ff || "";
   $("#ed-size").value = st.z || 100; $("#ed-size-o").textContent = (st.z || 100) + "%";
@@ -2671,11 +2684,15 @@ document.addEventListener("selectionchange", () => {
   const sel = getSelection(); if (!sel.rangeCount) return;
   const r = sel.getRangeAt(0), node = r.commonAncestorContainer, host = (node.nodeType === 3 ? node.parentElement : node).closest && (node.nodeType === 3 ? node.parentElement : node).closest("[data-ed]");
   if (!host) return;
-  if (r.collapsed) { if (document.activeElement === host) { wordSel = null; if (host === lastEd) $("#ed-target").textContent = "Texte sélectionné : « " + (host.dataset.orig || "").slice(0, 48) + " » (sélectionnez un mot pour ne modifier que lui)"; } return; }
+  if (r.collapsed) { if (document.activeElement === host) { wordSel = null; if (host === lastEd) $("#ed-target").textContent = "Paragraphe : « " + host.textContent.trim().slice(0, 40) + "… »"; } return; }
   const pr = document.createRange(); pr.selectNodeContents(host); pr.setEnd(r.startContainer, r.startOffset);
   const a = pr.toString().length, txt = r.toString();
-  wordSel = { n: host, a, b: a + txt.length };
-  $("#ed-target").textContent = "Passage sélectionné : « " + txt.trim().slice(0, 40) + " » (seul ce passage sera modifié)";
+  let wa = a, wb = a + txt.length; const full = host.textContent;   // la sélection est étendue aux mots entiers : plus de lettres isolées stylées
+  while (wa > 0 && /[\p{L}\p{N}'’-]/u.test(full[wa - 1]) && /[\p{L}\p{N}'’-]/u.test(full[wa] || "")) wa--;
+  while (wb < full.length && /[\p{L}\p{N}'’-]/u.test(full[wb]) && /[\p{L}\p{N}'’-]/u.test(full[wb - 1] || "")) wb++;
+  while (wa < wb && /\s/.test(full[wa])) wa++; while (wb > wa && /\s/.test(full[wb - 1])) wb--;
+  wordSel = { n: host, a: wa, b: wb };
+  $("#ed-target").textContent = "Mots sélectionnés : « " + full.slice(wa, wb).slice(0, 40) + " »";
   syncTools({ ...getStyle(host.dataset.key), ...segStyleAt(host, a) });
 });
 
@@ -2815,7 +2832,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300936"></script>
+<script src="organisation.js?v=202611300938"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
