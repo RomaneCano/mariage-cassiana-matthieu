@@ -1298,21 +1298,30 @@ function gamesBoard(rows, mode) {
   const box = el("section", { class: "card gb" }, el("h3", { text: mode === "ideas" ? "Idées à trancher" : "Programme des jeux" }));
   if (mode === "ideas" && !idea.length) return "";
   const toggle = async (r, v) => { try { await orgStore.update("org_games", r.id, { chosen: v }); renderOrg("games"); } catch (e) { showToast(orgErr(e)); } };
-  const cols = el("div", { class: "gb-cols" });
+  const cols = el("div", { class: "gb-cols gb2" });
+  const MOM_COL = { "Après la cérémonie": "#3d8fd1", "Cocktail": "#c58a4a", "Dîner": "#a3592f", "Soirée dansante": "#d08aa0", "Fin de soirée": "#7d6a9a", "": "#8d8d80" };
+  const MOM_ICO = { "Après la cérémonie": "alliances", "Cocktail": "vase", "Dîner": "table", "Soirée dansante": "musique", "Fin de soirée": "soleil", "": "idee" };
   [...MOMENTS_GAME, ""].forEach(m => {
     const list = ch.filter(r => (r.moment || "") === m).sort((a, b) => String(a.start_time || "99").localeCompare(String(b.start_time || "99")));
-    if (!list.length) return;   // seuls les moments où quelque chose est prévu s'affichent
-    const mins = list.reduce((a, r) => a + (Number(r.duration) || 0), 0);
-    const col = el("div", { class: "gb-col" }, el("div", { class: "gb-head" }, el("b", { text: m || "À placer dans la journée" }), el("small", { text: list.length ? list.length + " jeu" + (list.length > 1 ? "x" : "") + (mins ? " · " + mins + " min" : "") : "" })));
-    list.forEach(r => col.append(el("div", { class: "gb-item" + (r.ready ? " ready" : "") },
-      el("div", { class: "gb-line" }, el("span", { class: "gb-time", text: r.start_time ? hm(r.start_time) : "—" }), el("b", { text: r.name }),
-        el("button", { type: "button", class: "gb-star on", title: "Retirer des jeux retenus", "aria-label": "Retirer " + r.name + " des jeux retenus", text: "★", onclick: () => toggle(r, false) })),
-      el("div", { class: "gb-det" }, ...[[r.duration ? r.duration + " min" : "", ""], [r.place, ""], [r.people, ""], [r.owner ? "avec " + r.owner : "", ""]].filter(x => x[0]).length ? [el("small", { text: [r.duration ? r.duration + " min" : "", r.place, r.people, r.owner ? "avec " + r.owner : ""].filter(Boolean).join(" · ") })] : [],
-        r.material ? el("small", { class: "gb-mat", text: (r.ready ? "✓ " : "○ ") + r.material }) : "", r.prize ? el("small", { class: "gb-prize", text: "Lots : " + r.prize }) : ""))));
+    if (!list.length) return;
+    const mins = list.reduce((a, r) => a + (Number(r.duration) || 0), 0), c = MOM_COL[m] || catCol(m);
+    const col = el("div", { class: "gb-col2", style: "--c:" + c }, el("div", { class: "gb-head2" }, el("span", { class: "gb-mi" }, uic(MOM_ICO[m] || "idee", 20)), el("b", { text: m || "À placer dans la journée" }), el("span", { class: "gb-sum", text: list.length + " jeu" + (list.length > 1 ? "x" : "") + (mins ? " · " + mins + " min" : "") })));
+    list.forEach(r => col.append(el("div", { class: "gb-card" + (r.ready ? " ready" : "") },
+      el("div", { class: "gb-tile" }, r.start_time ? hm(r.start_time) : "à placer"),
+      el("div", { class: "gb-body" },
+        el("b", { class: "gb-name", text: r.name }),
+        el("div", { class: "gb-tags" },
+          r.duration ? el("span", { class: "gl-b", title: "Durée" }, uic("calendrier", 12), " " + r.duration + " min") : "",
+          r.place ? el("span", { class: "gl-b" }, uic("lieu", 12), " " + r.place) : "",
+          r.people ? el("span", { class: "gl-b" }, uic("famille", 12), " " + r.people) : "",
+          r.owner ? el("span", { class: "gl-b who-lesdeux" }, "avec " + r.owner) : "",
+          r.material ? el("span", { class: "gl-b gb-mt " + (r.ready ? "ok" : "ko"), title: r.ready ? "Matériel prêt" : "Matériel à préparer" }, uic(r.ready ? "valider" : "liste", 12), " " + r.material) : "",
+          r.prize ? el("span", { class: "gl-b gb-pz" }, "Lots : " + r.prize) : "")),
+      el("button", { type: "button", class: "ibtn sm", title: "Retirer des jeux retenus", "aria-label": "Retirer " + r.name + " des jeux retenus", onclick: () => toggle(r, false) }, uic("fermer", 15)))));
     cols.append(col);
   });
   if (mode !== "ideas") box.append(ch.length ? cols : el("p", { class: "hint", text: "Aucun jeu retenu pour l'instant. Retenez des idées ci-dessous (★) pour composer le programme." }));
-  if (mode !== "prog" && idea.length) box.append(el("h4", { class: "gb-sub", text: "Idées à trancher (" + idea.length + ")" }), el("div", { class: "gb-ideas" }, ...idea.map(r => el("span", { class: "gb-idea" }, el("button", { type: "button", class: "gb-star", title: "Retenir ce jeu", "aria-label": "Retenir " + r.name, text: "☆", onclick: () => toggle(r, true) }), r.name))));
+  if (mode !== "prog" && idea.length) box.append(el("h4", { class: "gb-sub", text: "Idées à trancher (" + idea.length + ")" }), el("div", { class: "gb-ideas" }, ...idea.map(r => el("span", { class: "gb-idea" }, el("button", { type: "button", class: "gb-add", title: "Retenir ce jeu", "aria-label": "Retenir " + r.name, onclick: () => toggle(r, true) }, uic("plus", 14), " " + r.name)))));
   return box;
 }
 function timelinePanel(rows, games) {
