@@ -977,27 +977,26 @@ function transitUrl(from, to) { return "https://www.google.com/maps/dir/?api=1&t
 /* aide à la réservation : liens déjà remplis (destination, dates, 2 voyageurs) vers les sites de recherche ; la réservation se fait sur ces sites */
 function helpGroups(o) {
   const place = o.near || o.dest, a = o.start, b = o.end;
+  const mois = a ? new Date(a + "T12:00:00").toLocaleDateString("fr-FR", { month: "long" }) : "octobre";
   return [
-    { t: "Où dormir", d: "Comparez les hébergements pour vos dates, 2 voyageurs.", l: [["Booking.com", bookingUrl(place, a, b)], ["Airbnb", airbnbUrl(place, a, b)], ["Google Hôtels", "https://www.google.com/travel/search?q=" + enc("hôtels " + place)], ["Hôtels près de « " + place + " » (carte)", mapsQ("hôtels près de " + place)], ["Chambres d'hôtes (carte)", mapsQ("chambres d'hôtes près de " + place)]] },
-    { t: "Y aller", d: "Vols, trains, bus : voyez tous les moyens et comparez les prix.", l: [["Vols (Google Flights)", flightsUrl(o.from, o.dest, a, b)], ["Tous les moyens de transport (Rome2Rio)", rome2rioUrl(o.from, o.dest)], ["Itinéraire en transports (Google Maps)", transitUrl(o.from, o.dest)], ["Trains (Trainline)", "https://www.thetrainline.com/fr"], ["Bus longue distance (FlixBus)", "https://www.flixbus.fr/"], ["Skyscanner", "https://www.skyscanner.fr/"]] },
-    { t: "Se déplacer sur place", d: "Voiture, transports en commun, taxis.", l: [["Location de voiture", "https://www.google.com/search?q=" + enc("location de voiture " + o.dest)], ["Rentalcars", "https://www.rentalcars.com/fr/"], ["Transports en commun (carte)", mapsQ("gare station de métro près de " + place)], ["Parkings (carte)", mapsQ("parking près de " + place)]] },
-    { t: "À voir, à faire", d: "Visites, billets coupe-file, excursions.", l: [["GetYourGuide", "https://www.getyourguide.fr/s/?q=" + enc(o.dest)], ["Viator", "https://www.viator.com/searchResults/all?text=" + enc(o.dest)], ["Tripadvisor", "https://www.tripadvisor.fr/Search?q=" + enc(o.dest)], ["Que faire à " + o.dest + " (carte)", mapsQ("choses à faire à " + o.dest)]] },
-    { t: "Où manger", d: "Restaurants autour de votre hébergement ou d'une étape.", l: [["Restaurants près de « " + place + " » (carte)", mapsQ("restaurants près de " + place)], ["TheFork", "https://www.thefork.fr/"], ["Tripadvisor restaurants", "https://www.tripadvisor.fr/Search?q=" + enc("restaurants " + o.dest)]] },
-    { t: "Avant de partir", d: "Sécurité, santé, connexion, météo.", l: [["Conseils aux voyageurs (pays)", "https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/conseils-par-pays-destination/"], ["Météo en octobre", "https://www.google.com/search?q=" + enc("météo " + o.dest + " en " + (a ? new Date(a + "T12:00:00").toLocaleDateString("fr-FR", { month: "long" }) : "octobre"))], ["Carte européenne d'assurance maladie", "https://www.ameli.fr/assure/droits-demarches/europe-international/protection-sociale-hors-france/carte-europeenne-assurance-maladie"], ["eSIM (Airalo)", "https://www.airalo.com/"]] }
+    { t: "1. Y aller", d: "Comparer les vols et les autres moyens de transport.", l: [["Vols", flightsUrl(o.from, o.dest, a, b)], ["Tous les trajets", rome2rioUrl(o.from, o.dest)]] },
+    { t: "2. Dormir", d: "Hébergements pour vos dates, 2 voyageurs.", l: [["Booking.com", bookingUrl(place, a, b)], ["Airbnb", airbnbUrl(place, a, b)]] },
+    { t: "3. Se déplacer sur place", d: "Voiture, transports en commun.", l: [["Louer une voiture", "https://www.google.com/search?q=" + enc("location de voiture " + o.dest)], ["Transports (carte)", mapsQ("gare station près de " + place)]] },
+    { t: "4. Visiter et manger", d: "Activités, excursions et restaurants.", l: [["Activités", "https://www.getyourguide.fr/s/?q=" + enc(o.dest)], ["Avis Tripadvisor", "https://www.tripadvisor.fr/Search?q=" + enc(o.dest)], ["Restaurants (carte)", mapsQ("restaurants près de " + place)]] },
+    { t: "5. Avant de partir", d: "Sécurité, météo, connexion.", l: [["Conseils aux voyageurs", "https://www.diplomatie.gouv.fr/fr/conseils-aux-voyageurs/conseils-par-pays-destination/"], ["Météo en " + mois, "https://www.google.com/search?q=" + enc("météo " + o.dest + " en " + mois)], ["eSIM", "https://www.airalo.com/"]] }
   ];
 }
 function tripHelpPanel() {
   const o = { ...tripSet }, box = el("section", { class: "help" });
-  const near = el("input", { type: "text", placeholder: "ex. un quartier, une plage, l'adresse d'une visite…", "aria-label": "Près de", id: "help-near" });
-  const out = el("div", { class: "help-groups" });
+  const near = el("input", { type: "text", placeholder: "Facultatif : un quartier, une plage, une adresse…", "aria-label": "Autour de", id: "help-near" });
+  const out = el("div", { class: "help-rows" });
   const draw = () => {
     out.replaceChildren();
     if (!o.dest) { out.append(el("p", { class: "hint", text: "Renseignez d'abord la destination en haut de la page (et les dates) : les liens se remplissent tout seuls." })); return; }
-    helpGroups({ ...o, near: near.value.trim() }).forEach(g => out.append(el("div", { class: "help-g hg" }, el("h4", { text: g.t, title: g.d }), el("div", { class: "help-l" }, ...g.l.map(([t, u]) => el("a", { class: "hl", href: u, target: "_blank", rel: "noopener noreferrer", title: t, text: t.replace(/ \(carte\)$/, "").replace(/ près de « .* »/, " autour").replace(/^Tous les moyens de transport \(Rome2Rio\)$/, "Rome2Rio").replace(/^Itinéraire en transports \(Google Maps\)$/, "Itinéraire").replace(/ \(.*\)$/, "") }))))));
+    helpGroups({ ...o, near: near.value.trim() }).forEach(g => out.append(el("div", { class: "help-row" }, el("div", { class: "help-t" }, el("b", { text: g.t }), el("small", { text: g.d })), el("div", { class: "help-btns" }, ...g.l.map(([t, u]) => el("a", { class: "help-btn", href: u, target: "_blank", rel: "noopener noreferrer", text: t }))))));
   };
   near.addEventListener("input", draw);
-  near.placeholder = "Autour de… (quartier, plage, adresse)";
-  box.append(near, out);
+  box.append(el("label", { class: "help-near" }, el("span", { text: "Autour de" }), near), out);
   draw();
   return box;
 }
