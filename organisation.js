@@ -512,12 +512,12 @@ function rmEmailHtml(rm, steps, prenom) {
   const isTrip = r => r.kind === "Trajet" || /trajet|navette/i.test(r.title || "");
   const F = "font-family:Georgia,'Times New Roman',serif";
   const rows = sorted.map((r, i) => {
-    const c = KIND_COL[r.kind] || KIND_COL.Autre, tm = rmHm(r.time) + (r.end_time ? '<br><span style="font-size:12px;color:#9a947c">→ ' + rmHm(r.end_time) + "</span>" : ""), gs = gamesOf(r);
-    const arrow = i ? '<tr><td></td><td align="center" style="color:#b9b196;font-size:16px;line-height:18px;' + F + '">↓</td><td></td></tr>' : "";
-    if (isTrip(r)) return arrow + '<tr><td style="width:64px"></td><td align="center" style="border-left:3px dotted #8a8470;width:26px"></td><td style="padding:10px 14px;' + F + ';color:#4a4a2c;font-size:14px"><b style="color:#1f9e8e">Trajet</b> · ' + e(r.title) + '<br><span style="color:#8a8470;font-size:13px">' + e(rmHm(r.time) + (r.end_time ? " → " + rmHm(r.end_time) : "")) + (r.place ? " · " + e(r.place) : "") + "</span></td></tr>";
-    return arrow + '<tr><td style="width:64px;text-align:right;vertical-align:top;padding:4px 12px 0 0;' + F + ';font-size:16px;font-weight:bold;color:#3a3c12">' + tm + '</td>' +
-      '<td align="center" style="width:26px;vertical-align:top"><div style="width:18px;height:18px;border-radius:50%;border:3px solid ' + c + ';background:#fff;margin-top:5px"></div></td>' +
-      '<td style="vertical-align:top;padding:2px 0 6px 12px;' + F + '"><div style="font-size:17px;color:#2a2c0c"><b>' + e(r.title) + '</b></div>' +
+    const c = KIND_COL[r.kind] || KIND_COL.Autre, tm = rmHm(r.time) + (r.end_time ? '<br><span style="font-size:12px;font-weight:normal;color:#9a947c">→ ' + rmHm(r.end_time) + "</span>" : ""), gs = gamesOf(r);
+    const link = i && !isTrip(r) && !isTrip(sorted[i - 1]) ? '<tr><td width="70"></td><td width="30" align="center" style="height:18px;line-height:0;font-size:0"><div style="width:2px;height:18px;background:#d3cbb0;margin:0 auto"></div></td><td></td></tr>' : "";
+    if (isTrip(r)) return link + '<tr><td width="70"></td><td width="30" align="center" style="line-height:0;font-size:0"><div style="width:0;height:64px;border-left:3px dotted #1f9e8e;margin:0 auto"></div></td><td valign="middle" style="padding:6px 0 6px 14px;' + F + ';color:#4a4a2c;font-size:14px"><b style="color:#1f9e8e">Trajet</b> · ' + e(r.title) + '<br><span style="color:#8a8470;font-size:13px">' + e(rmHm(r.time) + (r.end_time ? " → " + rmHm(r.end_time) : "")) + (r.place ? " · " + e(r.place) : "") + "</span></td></tr>";
+    return link + '<tr><td width="70" align="right" valign="top" style="padding:3px 0 0 0;' + F + ';font-size:16px;font-weight:bold;color:#3a3c12">' + tm + '</td>' +
+      '<td width="30" align="center" valign="top" style="padding-top:5px;line-height:0;font-size:0"><div style="width:18px;height:18px;border-radius:50%;border:3px solid ' + c + ';background:#fff;margin:0 auto;box-sizing:content-box"></div></td>' +
+      '<td valign="top" style="padding:2px 0 6px 14px;' + F + '"><div style="font-size:17px;color:#2a2c0c"><b>' + e(r.title) + '</b></div>' +
       (r.kind ? '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:' + c + ';margin-top:2px">' + e(r.kind) + "</div>" : "") +
       (r.place ? '<div style="font-size:14px;color:#6d6a58;margin-top:2px">' + e(r.place) + "</div>" : "") +
       gs.map(g => '<div style="display:inline-block;margin:6px 6px 0 0;padding:5px 12px;border:1px solid #e3dcc4;border-radius:8px;background:#fff;font-size:14px;color:#4a4a2c">' + e(g) + "</div>").join("") +
@@ -527,7 +527,7 @@ function rmEmailHtml(rm, steps, prenom) {
     '<div style="text-align:center;border-bottom:1px solid #d9d2bd;padding-bottom:14px"><div style="font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:#8a8470">Notre mariage</div><div style="font-size:30px;font-style:italic;color:#4f5020;margin:6px 0">Cassiana &amp; Matthieu</div><div style="font-size:15px;color:#5e5a44">Samedi 9 octobre 2027</div></div>' +
     '<p style="font-size:17px;margin:18px 0 6px;color:#3a3c12">' + (prenom ? "Bonjour " + e(prenom) + "," : "Bonjour,") + '</p><p style="font-size:15px;line-height:1.55;color:#4a4a2c;margin:0 0 14px">Nous sommes si heureux de vous compter parmi nous ! Voici le déroulé de votre journée.</p>' +
     (rm.message ? '<div style="margin:0 0 16px;padding:12px 14px;border-left:3px solid #b9a77a;background:#f7f3e6;font-style:italic;font-size:15px;line-height:1.5;white-space:pre-wrap">' + e(rm.message) + "</div>" : "") +
-    '<table style="border-collapse:collapse;width:100%;margin:10px 0">' + rows + "</table>" +
+    '<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;table-layout:fixed;margin:10px 0"><colgroup><col width="70"><col width="30"><col></colgroup>' + rows + "</table>" +
     '<p style="margin:18px 0 0;font-size:15px;line-height:1.55;color:#4a4a2c">Une question ? Répondez simplement à ce message.</p><p style="margin:10px 0 0;font-size:18px;font-style:italic;color:#8a3b2b">Avec toute notre affection,<br>Cassiana &amp; Matthieu</p></div></div>';
 }
 async function sendRoadmap(rm, steps, g, force) {
