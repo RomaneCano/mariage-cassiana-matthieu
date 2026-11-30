@@ -1396,9 +1396,9 @@ async function rmCopySteps(src, toId, dropMairie) {
 /* icône la plus parlante pour une étape : d'abord selon les mots du titre, sinon selon le type */
 function rmIconFor(r) {
   const t = norm((r.title || "") + " " + (r.place || ""));
-  const rules = [[/entree des maries|arrivee des maries|entree des jeunes/, "alliances"], [/entree (dans )?(de )?la salle|installation (a|en) table|ouverture de la salle/, "table"], [/mairie|civil/, "mairie"], [/messe|eglise|religieu|benediction|ceremonie religieuse/, "croix"], [/photo|portrait/, "appareil"], [/gateau|dessert|piece montee/, "gateau"], [/cocktail|apero|champagne|vin d'honneur|verre/, "verre"], [/diner|repas|entree|plat|buffet|petit-dej|petit dej|brunch|dejeuner/, "couverts"], [/discours|toast|speech|temoignage/, "micro"], [/danse|bal|dj|soiree|musique|saxo|concert/, "disco"], [/trajet|route|voiture|depart|arrive|navette|transport/, "voiture"], [/jeu|animation|quiz|bouquet|course/, "de"], [/habillage|coiffure|maquillage|preparatif|preparation/, "miroir"], [/bonne nuit|fin de soiree|cloture/, "coeur"]];
+  const rules = [[/entree des maries|arrivee des maries|entree des jeunes/, "alliances"], [/entree (dans )?(de )?la salle|installation (a|en) table|ouverture de la salle/, "table"], [/mairie|civil/, "mairie"], [/messe|eglise|religieu|benediction|ceremonie religieuse/, "croix"], [/photo|portrait/, "appareil"], [/gateau|dessert|piece montee/, "gateau"], [/cocktail|apero|champagne|vin d'honneur|verre/, "verre"], [/diner|repas|entree|plat|buffet|petit-dej|petit dej|brunch|dejeuner/, "couverts"], [/discours|toast|speech|temoignage/, "micro"], [/danse|bal|dj|soiree|musique|saxo|concert/, "disco"], [/trajet|route|voiture|depart|arrive|navette|transport/, "voiture"], [/jeu|animation|quiz|bouquet|course/, "de"], [/habillage|coiffure|maquillage|preparatif|preparation/, "cintre"], [/bonne nuit|fin de soiree|cloture/, "coeur"]];
   for (const [re, ic] of rules) if (re.test(t)) return ic;
-  return ({ "Préparatifs": "miroir", "Photos": "appareil", "Cérémonie": "alliances", "Trajet": "voiture", "Cocktail": "verre", "Repas": "couverts", "Discours": "micro", "Jeu / animation": "de", "Danse": "disco", "Logistique": "liste" })[r.kind] || "idee";
+  return ({ "Préparatifs": "cintre", "Photos": "appareil", "Cérémonie": "alliances", "Trajet": "voiture", "Cocktail": "verre", "Repas": "couverts", "Discours": "micro", "Jeu / animation": "de", "Danse": "disco", "Logistique": "liste" })[r.kind] || "idee";
 }
 function rmPoster(rm, steps, who) {
   const key = t => { const [h, m] = String(t || "99:00").split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); };
@@ -2671,6 +2671,7 @@ Object.assign(ICONS, {
   "ui-micro": '<rect x="24" y="8" width="16" height="28" rx="8" class="ln"/><path d="M16 28a16 16 0 0 0 32 0M32 44v10M24 54h16" class="ln"/>',
   "ui-appareil": '<path d="M8 22h12l4-7h16l4 7h12v30H8z" class="ln"/><circle cx="32" cy="36" r="9" class="ln"/>',
   "ui-croix": '<path d="M32 8v48M16 24h32" class="ln"/>',
+  "ui-cintre": '<path d="M32 22v-4a6 6 0 1 1 6 6" class="ln"/><path d="M32 22 8 44a3 3 0 0 0 2 5h44a3 3 0 0 0 2-5L32 22z" class="ln"/>',
   "ui-miroir": '<ellipse cx="32" cy="26" rx="15" ry="18" class="ln"/><path d="M32 44v12M22 56h20" class="ln"/><path d="M24 20a10 10 0 0 1 6-5" class="ln"/>',
   "ui-gateau": '<path d="M12 36h40v18H12z" class="ln"/><path d="M12 44c6 4 8-4 14 0s8-4 14 0 8-4 12 0" class="ln"/><path d="M32 36V24M32 14c-3 4 0 8 0 8s3-4 0-8z" class="ln"/>',
   "ui-disco": '<circle cx="32" cy="34" r="18" class="ln"/><path d="M14 34h36M32 16v36M20 22c8 4 16 4 24 0M20 46c8-4 16-4 24 0" class="ln"/><path d="M32 6v10" class="ln"/>',
