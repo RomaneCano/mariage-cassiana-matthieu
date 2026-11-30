@@ -108,9 +108,9 @@ const ORG = {
     { k: "done", l: "Fait", t: "check" }, { k: "title", l: "Tâche", t: "text", req: true, wide: true }, { k: "status", l: "Statut", t: "select", o: STATUS_TASK }, { k: "cat", l: "Catégorie", t: "select", o: CATS_TASK, newable: true },
     { k: "due", l: "Échéance", t: "date" }, { k: "who", l: "Qui", t: "select", o: WHO }, { k: "notes", l: "Notes", t: "text" }] },
   budget: { table: "org_budget", label: "Budget", order: "cat", defaults: { cat: CATS_BUDGET[0] }, fields: [
-    { k: "cat", l: "Poste", t: "select", o: CATS_BUDGET, newable: true }, { k: "item", l: "Dépense", t: "text", req: true, wide: true },
-    { k: "estimated", l: "Prévu (€)", t: "number" }, { k: "family", l: "Pris en charge par la famille (€)", t: "number" }, { k: "paid", l: "Payé (€)", t: "number" },
-    { k: "notes", l: "Notes", t: "text" }] },
+    { k: "cat", l: "Poste", t: "select", o: CATS_BUDGET, newable: true, span: 2 }, { k: "item", l: "Dépense", t: "text", req: true, span: 4 },
+    { k: "estimated", l: "Prévu (€)", t: "number", span: 2 }, { k: "family", l: "Famille (€)", t: "number", span: 2 }, { k: "paid", l: "Payé (€)", t: "number", span: 2 },
+    { k: "notes", l: "Notes", t: "text", span: 6 }] },
   deco: { table: "org_deco", label: "Décoration et papeterie", order: "created_at", defaults: { qty: 1 }, fields: [
     { k: "name", l: "Article", t: "text", req: true, span: 6, ph: "ex. miroirs, bougies, menus…" },
     { k: "link", l: "Lien", t: "text", span: 6, ph: "https://… (page du produit)" },
@@ -2000,7 +2000,7 @@ async function renderOrgInner(key) {
   if (key === "seating" && rows.length && orgState.seatView !== "list") { const sp = await seatPlan(rows); if (tok !== orgTok) return; host.append(sp); }
 
   // formulaire d'ajout
-  const form = el("form", { class: "card org-add", novalidate: true });
+  const form = el("form", { class: "card org-add", "data-key": key, novalidate: true });
   const inputs = {};
   const grid = el("div", { class: "org-grid" });
   M.fields.filter(f => f.t !== "check" && !f.det && !f.noform).forEach(f => { const inp = fieldInput(f, M.defaults[f.k]); inputs[f.k] = inp; grid.append(el("label", { class: labelCls(f) }, el("span", { text: f.l }), inp)); });
