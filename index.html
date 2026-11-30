@@ -719,7 +719,7 @@ body.sorting .admin-side .admin-tabs button{outline:1.5px dashed var(--olive-sof
 .gl-add{display:flex;gap:8px;flex-wrap:wrap}.gl-add[hidden]{display:none}.gl-add input{min-height:36px;padding:4px 12px;width:auto;min-width:160px;font-size:.9rem}
 .gl-count{opacity:.7}.gl-count:empty{display:none}
 .gl-list{display:grid;gap:5px}
-.gl-item{background:var(--paper-2);border-radius:12px;border-left:5px solid var(--c);overflow:hidden}.gl-item[hidden]{display:none}
+.gl-item{background:var(--paper-2);border-radius:12px;border-left:6px solid var(--c);overflow:hidden}.gl-item[hidden]{display:none}
 .gl-head{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 12px;cursor:pointer;min-height:44px}
 .gl-head:hover{background:rgba(118,119,63,.07)}
 .gl-dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
@@ -768,6 +768,16 @@ details.org-card>summary.org-sum-row{padding:5px 10px 5px 26px;min-height:0;font
 #org-body:is([data-key="budget"],[data-key="deco"],[data-key="games"],[data-key="vendors"])>*{flex:0 0 auto}
 #org-body:is([data-key="budget"],[data-key="deco"],[data-key="games"],[data-key="vendors"])>:is(.org-sum,.org-cards,.card,.deco-hist,.sale-fold,.empty,.empty-ico,.tbl,.org-wrap){flex:1 1 100%}
 #org-body .org-fold{margin-left:auto;margin-bottom:6px}#org-body details.org-addbox{margin-bottom:6px}#org-body .org-tools{margin-bottom:6px}
+/* Invités : toute la ligne prend la couleur du statut */
+.gl-item.st-OUI{background:#dcebd6}.gl-item.st-ATT{background:#f6e8c4}.gl-item.st-NON{background:#f1d3cc}
+.gl-item.st-OUI .gl-head:hover{background:#d0e3c9}.gl-item.st-ATT .gl-head:hover{background:#f1ddaa}.gl-item.st-NON .gl-head:hover{background:#ebc4bb}
+.gl-item .gl-card,.gl-item .gl-form{background:rgba(255,255,255,.5);border-top-color:rgba(0,0,0,.08)}
+.gl-item .gl-b{background:rgba(255,255,255,.7)}
+.ibtn .ico,.gl-chip .ico,.gl-b .ico,.gl-sb .ico,.btn .ico,.af-links .ico,.lnk-btn .ico,.plan-tab .ico{display:inline-flex;vertical-align:-3px;color:currentColor}
+.ibtn .ico .ln,.gl-chip .ico .ln,.gl-b .ico .ln,.gl-sb .ico .ln,.btn .ico .ln,.af-links .ico .ln,.lnk-btn .ico .ln,.plan-tab .ico .ln{stroke-width:4.6}
+.ibtn .ico .dot,.gl-b .ico .dot{fill:currentColor}
+.gl-b.kid{color:#3d6a97}.gl-b.alg{color:#8a5a14}.gl-b.chk{color:#7a4f96}
+.gl-chip .ico{margin-right:1px}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2357,7 +2367,7 @@ function explainErr(e){
 }
 function setStatus(ok, text){
   const n = $("#ed-status"); if (!n) return;
-  n.textContent = (ok ? "✓ " : "⚠ ") + text; n.className = "ed-status " + (ok ? "ok" : "ko");
+  n.textContent = (ok ? "✓ " : "! ") + text; n.className = "ed-status " + (ok ? "ok" : "ko");
 }
 
 /* --- Barre d'outils de mise en forme --- */
@@ -2571,7 +2581,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611292314"></script>
+<script src="organisation.js?v=202611300759"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
