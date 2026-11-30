@@ -838,6 +838,26 @@ details.org-card>summary.org-sum-row{padding:5px 10px 5px 26px;min-height:0;font
 .rm-tab.on .rm-dot{box-shadow:0 0 0 2px rgba(255,255,255,.55)}.rm-tab .ico{margin-left:2px}
 .rm-meta,.rm-create,.rm-act,.rm-stats,.rm-filters,.rm-panel>.hint,.rm-panel>.tbl{background:var(--paper-2);border-radius:12px;padding:10px 12px}
 .rm-panel>.tbl{padding:0}.rm-act{background:transparent;padding:0}
+/* Couleurs : une teinte par onglet pour donner du relief */
+.side-main .ico,.admin-side .admin-tabs button .ico{color:var(--tc,var(--olive))!important;opacity:1}
+.side-main[aria-pressed="true"]{background:var(--tc,var(--olive))!important;color:#fff!important}.side-main[aria-pressed="true"] .ico{color:#fff!important}
+.admin-side .admin-tabs button[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--tc,var(--olive))!important;background:color-mix(in srgb,var(--tc,#76773f) 14%,var(--paper))!important;color:#2f3012}
+.admin-side .admin-tabs button:hover{background:color-mix(in srgb,var(--tc,#76773f) 9%,var(--paper))!important}
+#org-body{--ac:var(--olive)}
+#org-body::before{content:"";display:block;height:4px;border-radius:4px;margin:0 0 10px;background:linear-gradient(90deg,var(--ac),color-mix(in srgb,var(--ac) 25%,transparent))}
+#org-body[data-key="seating"]::before,#org-body[data-key="budget"]::before,#org-body[data-key="deco"]::before,#org-body[data-key="games"]::before{flex:1 1 100%}
+#org-body .plan-tab.on,#org-body .gl-chip.on{background:var(--ac)!important;border-color:var(--ac)!important;color:#fff!important}
+#org-body .plan-tabs{border-bottom-color:var(--ac)}
+#org-body .ibtn:hover:not(:disabled),#org-body .ibtn.on{border-color:var(--ac);color:var(--ac)}
+#org-body .ibtn.on{background:color-mix(in srgb,var(--ac) 14%,var(--paper))}
+#org-body .org-grp{color:var(--ac)}
+.gl-b.catb{background:color-mix(in srgb,var(--c2) 15%,#fff)!important;border-color:var(--c2)!important;color:var(--c2)}
+.bd-grp{border-bottom-color:var(--c2)!important}.bd-grp>span:first-child{color:var(--c2);font-weight:700}
+.org-sum .sum-chip{border-left:4px solid var(--ac)}
+.org-sum .sum-chip.c-ok,.org-sum .sum-chip.good{border-left-color:#3f7d3a}.org-sum .sum-chip.warn{border-left-color:#b3402f}.org-sum .sum-chip.c-wait{border-left-color:#c58a1a}.org-sum .sum-chip.c-link{border-left-color:#3d6a97}
+.today-cols .card,.today-head .card{border-top:4px solid var(--olive-soft)}.today-cols .card:nth-child(1){border-top-color:#2f8a86}.today-cols .card:nth-child(2){border-top-color:#4f8a5b}
+.verse-card{border-top:4px solid #7d5aa6}
+#org-body:is([data-key="budget"],[data-key="deco"],[data-key="games"],[data-key="vendors"],[data-key="seating"]){align-content:flex-start!important}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2641,7 +2661,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300816"></script>
+<script src="organisation.js?v=202611300825"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

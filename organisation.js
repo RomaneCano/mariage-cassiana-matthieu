@@ -96,6 +96,10 @@ const TRIP_VIEWS = [["trip_chrono", "Chronologie"], ["trip_book", "Réservations
 const AFTER_PHASES = [{ k: "j1", l: "Dès le lendemain", d: 1 }, { k: "m1", l: "Dans le mois", d: 30 }, { k: "m3", l: "Sous 3 mois", d: 90 }, { k: "an", l: "Dans l'année", d: 365 }, { k: "tard", l: "Plus tard", d: null }];
 const afterPhase = r => AFTER_PHASES.some(x => x.k === r.phase) ? r.phase : "m1";
 const CATS_AFTER = ["Papiers d'identité", "Impôts et argent", "Santé et social", "Travail", "Assurances", "Logement et contrats", "Souvenirs et remerciements", "Organisation"];
+/* Palette : une couleur par onglet, et une couleur stable par catégorie (tâches, budget…) */
+const TAB_COL = { today: "#c58a1a", org: "#4f8a5b", later: "#b5586e", site: "#3d6a97", photos: "#2f8a86", pray: "#7d5aa6", guests: "#4f8a5b", seating: "#3d6a97", budget: "#b07d1a", deco: "#b5586e", tasks: "#2f8a86", timeline: "#7d5aa6", games: "#d0762b", notes: "#8a5a3b", trip: "#2f8aa6", after: "#8a7a2f", al: "#3d6a97", so: "#7d5aa6", fq: "#2f8a86", gi: "#b5586e" };
+const CAT_PAL = ["#4f8a5b", "#3d6a97", "#b07d1a", "#b5586e", "#2f8a86", "#7d5aa6", "#d0762b", "#8a5a3b", "#6d8a2f", "#a3592f"];
+const catCol = c => { let h = 0; for (const ch of String(c || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CAT_PAL[h % CAT_PAL.length]; };
 const KINDS_TL = ["Préparatifs", "Photos", "Cérémonie", "Trajet", "Cocktail", "Repas", "Discours", "Jeu / animation", "Danse", "Logistique", "Autre"];
 const KIND_COL = { "Préparatifs": "#b9a77a", "Photos": "#8a9bb0", "Cérémonie": "#4f5020", "Trajet": "#9a8f80", "Cocktail": "#c58a4a", "Repas": "#a3592f", "Discours": "#7d6a9a", "Jeu / animation": "#c0605a", "Danse": "#d08aa0", "Logistique": "#7a8a6a", "Autre": "#8d8d80" };
 const STATUS_TASK = ["À faire", "En cours", "En attente de retour", "Terminé"];
@@ -1223,9 +1227,10 @@ function tripProposal(rows, bar) {
   box.append(list, el("div", { class: "tl-prop-act" }, go, el("button", { type: "button", class: "btn small", text: "Annuler", onclick: () => box.remove() })));
   bar.after(box);
 }
-function gamesBoard(rows) {
+function gamesBoard(rows, mode) {
   const hm = t => String(t || "").slice(0, 5).replace(":", "h"), ch = rows.filter(r => r.chosen), idea = rows.filter(r => !r.chosen);
-  const box = el("section", { class: "card gb" }, el("h3", { text: "Programme des jeux" }));
+  const box = el("section", { class: "card gb" }, el("h3", { text: mode === "ideas" ? "Idées à trancher" : "Programme des jeux" }));
+  if (mode === "ideas" && !idea.length) return "";
   const toggle = async (r, v) => { try { await orgStore.update("org_games", r.id, { chosen: v }); renderOrg("games"); } catch (e) { showToast(orgErr(e)); } };
   const cols = el("div", { class: "gb-cols" });
   [...MOMENTS_GAME, ""].forEach(m => {
@@ -1240,8 +1245,8 @@ function gamesBoard(rows) {
         r.material ? el("small", { class: "gb-mat", text: (r.ready ? "✓ " : "○ ") + r.material }) : "", r.prize ? el("small", { class: "gb-prize", text: "Lots : " + r.prize }) : ""))));
     cols.append(col);
   });
-  box.append(ch.length ? cols : el("p", { class: "hint", text: "Aucun jeu retenu pour l'instant. Retenez des idées ci-dessous (★) pour composer le programme." }));
-  if (idea.length) box.append(el("h4", { class: "gb-sub", text: "Idées à trancher (" + idea.length + ")" }), el("div", { class: "gb-ideas" }, ...idea.map(r => el("span", { class: "gb-idea" }, el("button", { type: "button", class: "gb-star", title: "Retenir ce jeu", "aria-label": "Retenir " + r.name, text: "☆", onclick: () => toggle(r, true) }), r.name))));
+  if (mode !== "ideas") box.append(ch.length ? cols : el("p", { class: "hint", text: "Aucun jeu retenu pour l'instant. Retenez des idées ci-dessous (★) pour composer le programme." }));
+  if (mode !== "prog" && idea.length) box.append(el("h4", { class: "gb-sub", text: "Idées à trancher (" + idea.length + ")" }), el("div", { class: "gb-ideas" }, ...idea.map(r => el("span", { class: "gb-idea" }, el("button", { type: "button", class: "gb-star", title: "Retenir ce jeu", "aria-label": "Retenir " + r.name, text: "☆", onclick: () => toggle(r, true) }), r.name))));
   return box;
 }
 function timelinePanel(rows, games) {
@@ -1634,7 +1639,7 @@ function lineCfg(key, M, rows) {
     patch: (r, p) => { const q = { ...p }; if ("done" in q) q.status = q.done ? "Terminé" : (statusOf(r) === "Terminé" ? "À faire" : statusOf(r)); if ("status" in q) q.done = q.status === "Terminé"; return q; },
     lead: (r, upd) => { const cb = el("input", { type: "checkbox", "aria-label": "Fait" }); cb.checked = statusOf(r) === "Terminé"; cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", () => upd(r, { done: cb.checked })); return el("span", { class: "ln-check" }, cb); },
     title: r => el("b", { class: "ln-title" + (statusOf(r) === "Terminé" ? " done" : ""), text: r.title || "—" }),
-    badges: r => [r.cat ? el("span", { class: "gl-b", text: r.cat }) : "", r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, uic("calendrier", 14), " " + frDate(r.due) + (statusOf(r) === "Terminé" ? "" : " · " + rel(r))) : "", r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : ""],
+    badges: r => [r.cat ? el("span", { class: "gl-b catb", style: "--c2:" + catCol(r.cat), text: r.cat }) : "", r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, uic("calendrier", 14), " " + frDate(r.due) + (statusOf(r) === "Terminé" ? "" : " · " + rel(r))) : "", r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : ""],
     pill: r => ({ text: late(r) ? "En retard" : statusOf(r), color: late(r) ? "#b3402f" : null }),
     quick: (r, upd) => el("div", { class: "tk-quick" }, el("div", {}, el("span", { class: "gl-ql", text: "Échéance" }), (() => { const d = el("input", { type: "date", "aria-label": "Échéance", class: "tk-date" }); d.value = r.due || ""; d.addEventListener("change", async () => { try { await orgStore.update(M.table, r.id, { due: d.value || null }); r.due = d.value || null; renderOrg("tasks"); } catch (e) { showToast(orgErr(e)); } }); return d; })()), el("div", {}, el("span", { class: "gl-ql", text: "Avancement" }), el("div", { class: "gl-seg" }, ...STATUS_TASK.map(st => el("button", { type: "button", class: "gl-sb" + (statusOf(r) === st ? " on" : ""), style: "--c:" + ({ "À faire": "#8a8a7a", "En cours": "#3d6a97", "En attente de retour": "#c58a1a", "Terminé": "#3f7d3a" }[st]), text: st, onclick: () => upd(r, { status: st }) }))))),
     kv: r => [["Qui", r.who], ["Catégorie", r.cat], ["Notes", r.notes]] };
@@ -1667,6 +1672,11 @@ function tablesCfg(M, rows) {
     actions: r => [el("button", { type: "button", class: "ibtn sm", title: "Voir cette table sur le plan", "aria-label": "Voir cette table sur le plan", onclick: e => { e.stopPropagation(); seatLocate(r.id); } }, uic("cible", 15))],
     kv: r => [["Notes", r.notes], ["Places en bout de table", Number(r.ends) ? String(r.ends) : ""]] };
 }
+/* Onglets façon feuilles (Jeux : programme retenu / gestion) */
+function sheetTabs(items, cur, set) {
+  return el("div", { class: "plan-wrap" }, el("div", { class: "plan-tabs", role: "tablist" }, ...items.map(([k, l]) => el("button", { type: "button", role: "tab", class: "plan-tab" + (cur === k ? " on" : ""), "aria-selected": String(cur === k), text: l, onclick: () => { set(k); renderOrg(orgState.key); } }))));
+}
+const gamesTabs = () => sheetTabs([["prog", "Programme retenu"], ["all", "Gestion des jeux"]], orgState.gamesView || "prog", v => { orgState.gamesView = v; });
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
@@ -1675,7 +1685,7 @@ async function renderOrgInner(key) {
   document.querySelectorAll("[data-org]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.org === (key.startsWith("trip_") ? "trip" : key))));
   syncSide();
   const host = $("#org-body");
-  let cleared = false; const clearHost = () => { if (!cleared) { cleared = true; host.dataset.key = key; host.replaceChildren(); } };   // l'ancien contenu reste affiché jusqu'à ce que le nouveau soit prêt : plus de page blanche entre deux rafraîchissements
+  let cleared = false; const clearHost = () => { if (!cleared) { cleared = true; host.dataset.key = key; host.style.setProperty("--ac", TAB_COL[key.startsWith("trip_") ? "trip" : key] || "#4f5020"); host.replaceChildren(); } };   // l'ancien contenu reste affiché jusqu'à ce que le nouveau soit prêt : plus de page blanche entre deux rafraîchissements
   if (key === "notes") { clearHost(); return renderNotes(host, () => tok === orgTok); }
   const M = ORG[key]; let rows = [], tripAll = [];
   if (key === "seating" && (orgState.needPurge !== false || Date.now() - (orgState.purgeAt || 0) > 60000)) {   // absents confirmés : retirés des plans avant l'affichage
@@ -1726,7 +1736,8 @@ async function renderOrgInner(key) {
   let sumBox;
   if (key.startsWith("trip_")) { const th = await tripHeader(key, tripAll); if (tok !== orgTok) return; clearHost(); host.append(th.head); sumBox = th.sum; host.append(sumBox); }
   else if (key === "guests") { clearHost(); host.append(guestsView(rows)); return; }
-  else { sumBox = orgSummary(key, rows, decoS); clearHost(); if (planCtx) host.append(planTabs(planCtx)); host.append(sumBox); }
+  else if (key === "games" && (orgState.gamesView || "prog") === "prog") { clearHost(); host.append(gamesTabs(), orgSummary(key, rows, null), rows.length ? gamesBoard(rows, "prog") : el("p", { class: "empty", text: "Aucun jeu retenu. Ouvrez « Gestion des jeux »." })); return; }
+  else { sumBox = orgSummary(key, rows, decoS); clearHost(); if (planCtx) host.append(planTabs(planCtx)); if (key === "games") host.append(gamesTabs()); host.append(sumBox); }
   if (rmCtx) host.append(roadmapPanel(rmCtx));
   if (key === "trip_help") { host.append(tripHelpPanel()); return; }
   if (key === "trip_reco") { host.append(tripRecoPanel(tripAll)); return; }
@@ -1848,7 +1859,7 @@ async function renderOrgInner(key) {
   }
   host.append(bar);
   if (sheetForm) host.append(sheetForm);
-  if (key === "games" && rows.length) host.append(gamesBoard(rows));
+  if (key === "games" && rows.length) host.append(gamesBoard(rows, "ideas"));
 
   if (key === "seating" && orgState.seatView === "list") { seatHist.live = null; seatHist.undo.length = 0; seatHist.redo.length = 0; }
   if (key === "seating" && rows.length && orgState.seatView !== "list") { const sp = await seatPlan(rows); if (tok !== orgTok) return; host.append(sp); }
@@ -1921,7 +1932,7 @@ async function renderOrgInner(key) {
     shown.forEach((r, i) => {
       if (key === "trip_days" && (r.date || "") !== lastCat) { lastCat = r.date || ""; list.append(el("h3", { class: "org-grp", text: r.date ? new Date(r.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Sans date" })); }
       if (key === "after" && afterPhase(r) !== lastCat) { lastCat = afterPhase(r); list.append(afterPhaseHead(lastCat, rows)); }
-      if (key === "budget") { const tgt = bdState(r) === "paid" ? hist : list, k = tgt === hist ? "h" : "l"; if (lastBd[k] !== r.cat) { lastBd[k] = r.cat; const inCat = rows.filter(x => x.cat === r.cat && (bdState(x) === "paid") === (tgt === hist)), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), pdc = inCat.reduce((a, x) => a + (Number(x.paid) || 0), 0); tgt.append(el("div", { class: "org-grp bd-grp" }, el("span", { text: r.cat || "Sans poste" }), el("span", { class: "num", text: eur(sub) }), el("span", { class: "num", text: pdc ? eur(pdc) : "" }), el("span", { class: "num", text: "" }))); } }
+      if (key === "budget") { const tgt = bdState(r) === "paid" ? hist : list, k = tgt === hist ? "h" : "l"; if (lastBd[k] !== r.cat) { lastBd[k] = r.cat; const inCat = rows.filter(x => x.cat === r.cat && (bdState(x) === "paid") === (tgt === hist)), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), pdc = inCat.reduce((a, x) => a + (Number(x.paid) || 0), 0); tgt.append(el("div", { class: "org-grp bd-grp", style: "--c2:" + catCol(r.cat) }, el("span", { text: r.cat || "Sans poste" }), el("span", { class: "num", text: eur(sub) }), el("span", { class: "num", text: pdc ? eur(pdc) : "" }), el("span", { class: "num", text: "" }))); } }
       if (key === "vendors" && r.role !== lastCat) { lastCat = r.role; list.append(el("h3", { class: "org-grp", text: (r.role || "Autre") + " · " + rows.filter(x => x.role === r.role).length })); }
       const card = el("details", { class: "card org-card" + (key === "budget" ? " bd-" + bdState(r) : ""), "data-rid": r.id });
       if (orgOpen.has(r.id)) card.open = true;
@@ -2460,6 +2471,9 @@ function buildAdminShell() {
   [orgTabs, laterTabs].forEach(c => c.querySelectorAll("[data-org]").forEach(b => b.prepend(uic(OICO[b.dataset.org], 17))));
   const SICO = { al: "courrier", so: "musique", fq: "question", gi: "cadeau" };
   if (siteTabs) siteTabs.querySelectorAll("[data-tab]").forEach(b => { if (SICO[b.dataset.tab]) b.prepend(uic(SICO[b.dataset.tab], 17)); });
+  nav.querySelectorAll("[data-main]").forEach(b => b.style.setProperty("--tc", TAB_COL[b.dataset.main] || "#4f5020"));
+  nav.querySelectorAll("[data-org]").forEach(b => b.style.setProperty("--tc", TAB_COL[b.dataset.org] || "#4f5020"));
+  if (siteTabs) siteTabs.querySelectorAll("[data-tab]").forEach(b => b.style.setProperty("--tc", TAB_COL[b.dataset.tab] || "#4f5020"));
   const side = el("aside", { class: "admin-side" }, nav, tools);
   panel.replaceChildren(el("div", { class: "admin-layout" }, side, el("div", { class: "admin-work" }, today, site, org, photos, pray)));
   setupTabSorting(panel);
