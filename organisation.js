@@ -543,7 +543,7 @@ function orgSummary(key, rows, deco) {
   } else if (key === "deco") {
     const total = rows.reduce((a, r) => a + decoPlanned(r), 0), env = deco ? deco.env : 0, spent = rows.reduce((a, r) => a + decoSpent(r), 0), todo = rows.filter(r => !decoBought(r)), toBuy = todo.reduce((a, r) => a + decoPlanned(r), 0);
     if (env > 0) { chip("budget global", eur2(env), "c-link"); chip(env - total >= 0 ? "encore disponible" : "dépassement", eur2(Math.abs(env - total)), env - total >= 0 ? "good" : "warn"); }
-    chip("à acheter", todo.length + " · " + eur2(toBuy), "c-wait"); chip("déjà payé", eur2(spent), spent > 0 ? "good" : "c-all");
+    chip("à acheter", eur2(toBuy), "c-wait"); chip("déjà payé", eur2(spent), spent > 0 ? "good" : "c-all");
     const fs = rows.filter(r => r.for_sale && !r.sold), sd = rows.filter(r => r.sold);
     if (fs.length || sd.length) { chip("à revendre", fs.length + " · espéré " + eur2(fs.reduce((a, r) => a + (Number(r.sale_price) || 0), 0)), "c-hand"); if (sd.length) chip("déjà vendu", eur2(sd.reduce((a, r) => a + (Number(r.sold_price) || 0), 0)), "good"); }
   } else if (key === "budget") {
