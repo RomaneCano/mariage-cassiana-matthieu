@@ -1335,7 +1335,7 @@ function timelinePanel(rows, games) {
     ol.append(li);
   });
   box.append(ol);
-  const used = new Set(rows.map(r => r.game).filter(Boolean)), left = games.filter(g => g.chosen && g.name && !used.has(g.name));
+  const used = new Set(rows.flatMap(gamesOf)), left = games.filter(g => g.chosen && g.name && !used.has(g.name));
   return box;
 }
 /* --- Feuilles de route : le déroulé du jour J, décliné par invité ou par profil (famille, témoins…) --- */
@@ -1670,6 +1670,14 @@ function linesView(cfg) {
   const form = r => {
     const g = el("div", { class: "gl-form" });
     M.fields.filter(f => f.t !== "check" && !f.noform && !(cfg.skip || []).includes(f.k)).forEach(f => {
+      if (f.k === "game") {   // plusieurs jeux sur une même étape : on coche ceux qu'on veut
+        const chosen = new Set(gamesOf(r)), all = [...new Set([...f.o, ...chosen])];
+        const box = el("div", { class: "gm-pick" });
+        const save = async () => { try { const v = [...chosen].join(GSEP) || null; await orgStore.update(M.table, r.id, { game: v }); r.game = v; const it = list.querySelector('[data-rid="' + r.id + '"]'); if (it) it.querySelector(".gl-head").replaceWith(headOf(r, true)); } catch (e) { showToast(orgErr(e)); } };
+        all.forEach(n => { const b = el("button", { type: "button", class: "gm-chip" + (chosen.has(n) ? " on" : ""), "aria-pressed": String(chosen.has(n)), text: n, onclick: () => { if (chosen.has(n)) chosen.delete(n); else chosen.add(n); b.classList.toggle("on", chosen.has(n)); b.setAttribute("aria-pressed", String(chosen.has(n))); save(); } }); box.append(b); });
+        if (!all.length) box.append(el("small", { class: "hint", text: "Ajoutez des jeux dans l'onglet Jeux" }));
+        g.append(el("div", { class: "gl-f wide" }, el("span", { text: "Jeux / activités prévus (cliquez pour en ajouter plusieurs)" }), box)); return;
+      }
       const inp = fieldInput(f, r[f.k], r);
       const commit = async () => { try { const v = readInput(f, inp); await orgStore.update(M.table, r.id, cfg.patch ? cfg.patch(r, { [f.k]: v }) : { [f.k]: v }); Object.assign(r, cfg.patch ? cfg.patch(r, { [f.k]: v }) : { [f.k]: v }); const it = list.querySelector('[data-rid="' + r.id + '"]'); if (it) { it.style.setProperty("--c", cfg.color(r)); it.className = "gl-item ln-item " + (cfg.cls ? cfg.cls(r) : "") + (orgOpen.has(r.id) ? " open" : ""); it.querySelector(".gl-head").replaceWith(headOf(r, true)); } } catch (e) { showToast(orgErr(e)); } };
       if (f.t === "time" || f.t === "date" || f.t === "number") { let tm = null; const flush = () => { if (tm) { clearTimeout(tm); tm = null; commit(); } }; inp.addEventListener("change", () => { clearTimeout(tm); tm = setTimeout(flush, 1400); }); inp.addEventListener("blur", flush); }
@@ -1690,13 +1698,14 @@ function linesView(cfg) {
   return list;
 }
 const tlMins = t => { if (!t) return null; const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
+const GSEP = " | ", gamesOf = r => String(r.game || "").split(GSEP).map(x => x.trim()).filter(Boolean);
 const tlDur = r => { const a = tlMins(r.time), b = tlMins(r.end_time); if (a == null || b == null || b <= a) return ""; const d = b - a; return d >= 60 ? Math.floor(d / 60) + " h" + (d % 60 ? " " + String(d % 60).padStart(2, "0") : "") : d + " min"; };
 const slotW = (node, w) => el("span", { class: "slotw" + (w ? "" : " flex"), style: w ? "width:" + w + "px" : "" }, node || "");
 function lineCfg(key, M, rows) {
   if (key === "timeline") return { key, M, rows, titleKey: "title", color: r => KIND_COL[r.kind] || KIND_COL["Autre"],
     lead: r => el("span", { class: "ln-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("b", { class: "ln-end", text: "→ " + rmHm(r.end_time) }) : el("small", { text: "fin ?" })),
     title: r => el("b", { class: "ln-title", text: r.title || "—" }),
-    badges: r => [slotW(r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", 170), slotW(tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : "", 90), slotW(r.place ? el("span", { class: "gl-b place", title: r.place }, uic("lieu", 13), " " + r.place) : "", 0), slotW(r.game ? el("span", { class: "gl-b", title: r.game }, uic("fete", 14), " " + r.game) : "", 190)],
+    badges: r => [slotW(r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", 170), slotW(tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : "", 90), slotW(r.place ? el("span", { class: "gl-b place", title: r.place }, uic("lieu", 13), " " + r.place) : "", 0), slotW(gamesOf(r).length ? el("span", { class: "gl-games" }, ...gamesOf(r).map(g => el("span", { class: "gl-b", title: g }, uic("fete", 14), " " + g))) : "", 0)],
     kv: r => [["Qui", r.who], ["Notes", r.notes]] };
   const late = r => !r.done && r.due && r.due < todayISO();
   const monthOf = r => { if (statusOf(r) === "Terminé") return "Terminées"; if (!r.due) return "Sans échéance"; const d = new Date(r.due + "T12:00:00"); const m = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return m.charAt(0).toUpperCase() + m.slice(1); };
