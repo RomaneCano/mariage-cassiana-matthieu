@@ -1374,25 +1374,32 @@ function rmIconFor(r) {
   return ({ "Préparatifs": "miroir", "Photos": "appareil", "Cérémonie": "alliances", "Trajet": "voiture", "Cocktail": "verre", "Repas": "couverts", "Discours": "micro", "Jeu / animation": "de", "Danse": "disco", "Logistique": "liste" })[r.kind] || "idee";
 }
 function rmPoster(rm, steps, who) {
-  const part = r => { const h = Number(String(r.time || "12").split(":")[0]); return h >= 6 && h < 12 ? 0 : h >= 12 && h < 18 ? 1 : 2; };
-  const PN = [["Le matin", "soleil", "#e0a100"], ["L'après-midi", "alliances", "#3d8fd1"], ["La soirée", "disco", "#7d5aa6"]];
-  const sorted = steps.slice().sort((a, b) => { const k = t => { const [h, m] = String(t || "99:00").split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); }; return k(a.time) - k(b.time); });
-  const tile = r => { const c = KIND_COL[r.kind] || KIND_COL.Autre; return el("div", { class: "rmp-tile", style: "--c:" + c },
-    el("div", { class: "rmp-bub" }, uic(rmIconFor(r), 34)),
-    el("div", { class: "rmp-ttime" }, rmHm(r.time) + (r.end_time ? " → " + rmHm(r.end_time) : "")),
-    el("b", { class: "rmp-ttitle", text: r.title }),
-    r.kind ? el("span", { class: "rmp-k", text: r.kind }) : "",
-    r.place ? el("div", { class: "rmp-p" }, uic("lieu", 13), " " + r.place) : "",
-    gamesOf(r).length ? el("div", { class: "rmp-p" }, uic("de", 13), " " + gamesOf(r).join(" · ")) : "",
-    r.notes ? el("div", { class: "rmp-n", text: r.notes }) : ""); };
-  const strip = el("div", { class: "rmp-strip" }, ...sorted.slice(0, 14).map(r => el("div", { class: "rmp-sn", style: "--c:" + (KIND_COL[r.kind] || KIND_COL.Autre) }, el("span", { class: "rmp-sb" }, uic(rmIconFor(r), 22)), el("small", { text: rmHm(r.time) }))));
-  const sections = PN.map(([label, ic, col], i) => { const list = sorted.filter(r => part(r) === i); return list.length ? el("section", { class: "rmp-sec", style: "--c:" + col }, el("h2", {}, uic(ic, 26), " " + label), el("div", { class: "rmp-grid" }, ...list.map(tile))) : ""; });
+  const key = t => { const [h, m] = String(t || "99:00").split(":").map(Number); return (h < 6 ? h + 24 : h) * 60 + (m || 0); };
+  const sorted = steps.slice().sort((a, b) => key(a.time) - key(b.time));
+  const isTrip = r => r.kind === "Trajet" || /trajet|navette/i.test(r.title || "");
+  const nodeIcon = r => { const t = norm((r.title || "") + " " + (r.place || "")); if (/mairie|civil/.test(t)) return "mairie"; if (/messe|eglise|religieu|benediction/.test(t)) return "eglise"; return rmIconFor(r); };
+  const dur = r => tlDur(r);
+  const arrow = () => el("div", { class: "rt-link" }, el("span", { class: "rt-line" }), uic("fleche", 18), el("span", { class: "rt-line" }));
+  const trip = r => el("div", { class: "rt-trip" }, el("span", { class: "rt-dots" }), el("div", { class: "rt-trip-body" }, uic("voiture", 24), el("div", {}, el("b", { text: r.title }), el("small", { text: [rmHm(r.time) + (r.end_time ? " → " + rmHm(r.end_time) : ""), dur(r), r.place].filter(Boolean).join(" · ") }))), el("span", { class: "rt-dots" }));
+  const step = r => {
+    const c = KIND_COL[r.kind] || KIND_COL.Autre, gs = gamesOf(r), isGame = r.kind === "Jeu / animation" || gs.length;
+    return el("div", { class: "rt-step", style: "--c:" + c },
+      el("div", { class: "rt-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("small", { text: "→ " + rmHm(r.end_time) }) : ""),
+      el("div", { class: "rt-node" }, uic(nodeIcon(r), 26)),
+      el("div", { class: "rt-body" }, el("b", { class: "rt-title", text: r.title }),
+        r.place ? el("div", { class: "rt-place" }, uic("lieu", 13), " " + r.place) : "",
+        isGame && gs.length ? el("div", { class: "rt-games" }, ...gs.map(g => el("div", { class: "rt-game" }, uic("de", 18), el("span", { text: g })))) : "",
+        r.notes ? el("div", { class: "rt-note", text: r.notes }) : "",
+        dur(r) ? el("small", { class: "rt-dur", text: dur(r) }) : ""));
+  };
+  const flow = el("div", { class: "rt-flow" });
+  sorted.forEach((r, i) => { if (i) flow.append(arrow()); flow.append(isTrip(r) ? trip(r) : step(r)); });
   return el("div", { class: "rmposter" },
-    el("div", { class: "rmp-head" }, el("p", { class: "rmp-kick", text: "Notre mariage" }), el("h1", { text: "Cassiana & Matthieu" }), el("p", { class: "rmp-date", text: "Samedi 9 octobre 2027" }), el("div", { class: "rmp-orn" }, uic("alliances", 34))),
+    el("div", { class: "rmp-head" }, el("p", { class: "rmp-kick", text: "Notre mariage" }), el("h1", { text: "Cassiana & Matthieu" }), el("p", { class: "rmp-date", text: "Samedi 9 octobre 2027" })),
     el("p", { class: "rmp-for", text: who ? "La journée de " + who : rm.name }),
     rm.message ? el("p", { class: "rmp-msg", text: rm.message }) : "",
-    sorted.length ? strip : "", ...(sorted.length ? sections : [el("p", { text: "Aucune étape pour l'instant." })]),
-    el("p", { class: "rmp-end", text: "Nous avons hâte de partager cette belle journée avec vous !" }));
+    sorted.length ? flow : el("p", { text: "Aucune étape pour l'instant." }),
+    el("p", { class: "rmp-end", text: "Nous avons hâte de partager cette belle journée avec vous" }));
 }
 function rmPrint(rm, steps, who) {
   const old = document.getElementById("rm-print"); if (old) old.remove();
@@ -2641,6 +2648,8 @@ Object.assign(ICONS, {
   "ui-gateau": '<path d="M12 36h40v18H12z" class="ln"/><path d="M12 44c6 4 8-4 14 0s8-4 14 0 8-4 12 0" class="ln"/><path d="M32 36V24M32 14c-3 4 0 8 0 8s3-4 0-8z" class="ln"/>',
   "ui-disco": '<circle cx="32" cy="34" r="18" class="ln"/><path d="M14 34h36M32 16v36M20 22c8 4 16 4 24 0M20 46c8-4 16-4 24 0" class="ln"/><path d="M32 6v10" class="ln"/>',
   "ui-coeur": '<path d="M32 54S10 40 10 25a12 12 0 0 1 22-6 12 12 0 0 1 22 6c0 15-22 29-22 29z" class="ln"/>',
+  "ui-eglise": '<path d="M32 6v10M27 11h10" class="ln"/><path d="M32 16L16 28v26h32V28z" class="ln"/><path d="M26 54V40a6 6 0 0 1 12 0v14" class="ln"/><path d="M8 54h48" class="ln"/>',
+  "ui-fleche": '<path d="M32 8v40M18 36l14 14 14-14" class="ln"/>',
   "ui-cadenas": '<rect x="14" y="28" width="36" height="26" rx="5" class="ln"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" class="ln"/>',
 });
 const uic = (name, size) => { const s = el("span", { class: "ico", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 64 64" width="' + (size || 18) + '" height="' + (size || 18) + '" aria-hidden="true">' + ICONS["ui-" + name] + "</svg>"; return s; };

@@ -1143,6 +1143,30 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 .td-big{gap:0;margin:8px 0}.td-st{background:transparent!important;color:var(--olive)!important;border-right:1px solid #e6dfc9;border-radius:0;padding:4px 6px}.td-st:last-child{border-right:0}.td-st b{font-size:2.1rem}.td-st span{opacity:.75}
 .td-st.ok b{color:#3f7d3a}.td-st.wait b{color:#b58420}.td-st.no b{color:#b3402f}
 .td-card .vbar{height:6px}
+/* Affiche chronologique : sobre, une frise verticale reliée par des flèches */
+.rmposter{background:#fffdf8!important}
+.rmposter .rmp-head{background:none!important;color:var(--olive)!important;border-bottom:1px solid #d9d2bd;border-radius:0!important;padding:6pt 0 10pt!important}
+.rmposter .rmp-kick{color:#8a8470!important;opacity:1!important}.rmposter h1{color:var(--olive)!important;font-size:26pt!important}.rmposter .rmp-date{color:#5e5a44}
+.rmposter .rmp-for{font-size:14pt!important;color:#3a3c12!important;font-weight:400!important;font-style:italic}
+.rmposter .rmp-msg{background:#f7f3e6!important;border-left:3pt solid #b9a77a!important}.rmposter .rmp-end{color:#8a8470!important;font-size:11pt!important}
+.rt-flow{display:grid;max-width:560px;margin:16px auto 8px}
+.rt-step{display:grid;grid-template-columns:62px 44px minmax(0,1fr);gap:0 12px;align-items:start;break-inside:avoid}
+.rt-time{text-align:right;padding-top:9px;line-height:1.15}.rt-time b{display:block;font-size:1rem;color:#3a3c12;font-variant-numeric:tabular-nums}.rt-time small{font-size:.74rem;color:#8a8470}
+.rt-node{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid var(--c);color:var(--c)}.rt-node .ico{color:var(--c)}.rt-node .ico .ln{stroke-width:3.6}
+.rt-body{padding-top:6px;display:grid;gap:3px}.rt-title{font-size:1.05rem;color:#2a2c0c;font-weight:600}.rt-place{font-size:.85rem;color:#6d6a58;display:flex;gap:4px;align-items:center}.rt-note{font-size:.82rem;font-style:italic;color:#8a6a2a}.rt-dur{color:#a09a82;font-size:.74rem}
+.rt-games{display:grid;gap:5px;margin-top:3px}.rt-game{display:flex;gap:8px;align-items:center;padding:6px 12px;border:1px solid #e3dcc4;border-radius:10px;background:#fff;box-shadow:0 1px 3px rgba(60,50,20,.08);font-size:.9rem}.rt-game .ico{color:#c0605a}
+.rt-link{display:grid;justify-items:center;grid-template-columns:62px 44px 1fr;gap:0 12px;color:#b9b196;height:34px}.rt-link>*{grid-column:2}.rt-link{align-items:center}
+.rt-link .rt-line{display:block;width:2px;height:8px;background:#d9d2bd}.rt-link{grid-template-rows:8px 18px 8px}.rt-link .ico{color:#b9b196}
+.rt-trip{display:grid;grid-template-columns:62px 44px minmax(0,1fr);gap:0 12px;align-items:stretch;min-height:76px}
+.rt-trip .rt-dots:first-child{display:none}.rt-trip .rt-dots:last-child{display:none}
+.rt-trip{position:relative}.rt-trip::before{content:"";position:absolute;left:calc(62px + 12px + 21px);top:0;bottom:0;border-left:3px dotted #8a8470}
+.rt-trip-body{grid-column:2 / 4;display:flex;gap:12px;align-items:center;padding:6px 0 6px 0;position:relative}.rt-trip-body>.ico{width:44px;height:44px;border-radius:50%;background:#fffdf8;display:grid!important;place-items:center;color:#1f9e8e;flex:none;z-index:1}
+.rt-trip-body .ico .ln{stroke-width:3.4}.rt-trip-body b{display:block;font-size:.95rem;color:#2a2c0c}.rt-trip-body small{color:#6d6a58;font-size:.82rem}
+@media(max-width:560px){.rt-step,.rt-trip,.rt-link{grid-template-columns:52px 40px minmax(0,1fr);gap:0 8px}.rt-trip::before{left:calc(52px + 8px + 19px)}}
+@media print{#rm-print .rt-flow{max-width:none}}
+.plan-tabs{gap:6px!important}.plan-tab{margin-right:0}
+.trip-head2 .trip-tabs{gap:8px!important;padding-top:4px}.trip-head2 .trip-tabs .plan-tab{padding:6px 16px!important}
+.rm-tabs{gap:6px!important}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -3022,7 +3046,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301032"></script>
+<script src="organisation.js?v=202611301036"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
