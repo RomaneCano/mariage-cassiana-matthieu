@@ -320,3 +320,7 @@ notify pgrst, 'reload schema';
 -- 28. Décoration : case « payé » (le prix d'achat réel prime sur prix à l'unité × nombre)
 alter table public.org_deco add column if not exists bought boolean;
 notify pgrst, 'reload schema';
+
+-- 29. Décoration : image du produit (lien d'une photo)
+alter table public.org_deco add column if not exists img text;
+notify pgrst, 'reload schema';

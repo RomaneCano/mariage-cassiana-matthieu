@@ -114,6 +114,7 @@ const ORG = {
   deco: { table: "org_deco", label: "Décoration et papeterie", order: "created_at", defaults: { qty: 1 }, fields: [
     { k: "name", l: "Article", t: "text", req: true, span: 6, ph: "ex. miroirs, bougies, menus…" },
     { k: "link", l: "Lien", t: "text", span: 6, ph: "https://… (page du produit)" },
+    { k: "img", l: "Image (lien d'une photo, facultatif)", t: "text", span: 6, ph: "https://… (si la photo du produit ne s'affiche pas toute seule)", det: true },
     { k: "unit", l: "Prix à l'unité (€)", t: "number", sec: "Achat", span: 2 }, { k: "qty", l: "Nombre", t: "number", span: 2 }, { k: "bought", l: "Payé", t: "check", span: 2 }, { k: "paid", l: "Prix d'achat réel, au total (€), si différent", t: "number", span: 6 },
     { k: "for_sale", l: "À revendre après le mariage", t: "check", noform: true }, { k: "sale_price", l: "Prix de revente souhaité, au total (€)", t: "number", noform: true },
     { k: "sold", l: "Vendu", t: "check", noform: true }, { k: "sold_price", l: "Vendu pour (€)", t: "number", noform: true }, { k: "sold_to", l: "Vendu à / où", t: "text", noform: true, ph: "ex. Leboncoin, Vinted, une amie…" },
@@ -1715,18 +1716,19 @@ function lineCfg(key, M, rows) {
     kv: r => [["Qui", r.who], ["Catégorie", r.cat], ["Notes", r.notes]] };
 }
 /* Petite image du produit quand un lien est renseigné (image de la page, via le service d'aperçu Microlink ; masquée si indisponible) */
+const thumbCache = (() => { try { return JSON.parse(localStorage.getItem("mariage:thumbs") || "{}"); } catch { return {}; } })();
+const thumbSave = () => { try { localStorage.setItem("mariage:thumbs", JSON.stringify(thumbCache)); } catch {} };
 function decoThumb(r) {
-  if (!isUrl(r.link)) return "";
-  const direct = /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(r.link);
-  // image du produit (Microlink) ; à défaut aperçu de la page (Thum.io) ; à défaut icône du site : une miniature s'affiche toujours
-  const chain = direct ? [r.link] : ["https://api.microlink.io/?embed=image.url&url=" + encodeURIComponent(r.link), "https://image.thum.io/get/width/240/crop/240/" + r.link, "https://www.google.com/s2/favicons?sz=128&domain_url=" + encodeURIComponent(r.link)];
-  let i = 0;
+  const src = (isUrl(r.img) ? r.img : "") || (isUrl(r.link) ? r.link : ""); if (!src) return "";
   const img = el("img", { class: "dc-thumb", alt: "", loading: "lazy", referrerpolicy: "no-referrer", width: "48", height: "48" });
-  const next = () => { if (i < chain.length) img.src = chain[i++]; else img.remove(); };
-  img.addEventListener("error", next);
-  img.addEventListener("load", () => { if (i < chain.length - 1 && (img.naturalWidth < 80 || img.naturalHeight < 80)) next(); });
-  next();
-  return img;
+  const ph = el("span", { class: "dc-thumb ph", title: "Pas d'image : collez le lien d'une photo dans la fiche" }, uic("lien", 18));
+  const holder = el("span", { class: "dc-th" }, ph);
+  const show = u => { img.onerror = () => { thumbCache[src] = ""; thumbSave(); }; img.onload = () => { if (img.naturalWidth >= 60 && img.naturalHeight >= 60) { ph.replaceWith(img); } else { thumbCache[src] = ""; thumbSave(); } }; img.src = u; };
+  const direct = isUrl(r.img) || /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(src);
+  if (direct) show(src);
+  else if (src in thumbCache) { if (thumbCache[src]) show(thumbCache[src]); }
+  else fetch("https://api.microlink.io/?url=" + encodeURIComponent(src)).then(x => x.json()).then(j => { const u = j && j.data && ((j.data.image && j.data.image.url) || ""); thumbCache[src] = u || ""; thumbSave(); if (u) show(u); }).catch(() => {});
+  return holder;
 }
 /* Tables : une ligne par table avec toutes les infos (forme, remplissage, liste des invités) ; « cible » = la montrer sur le plan */
 async function seatLocate(id) {
