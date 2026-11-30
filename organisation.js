@@ -923,16 +923,21 @@ async function tripHeader(key, all) {
   const fld = (label, type, val, k, ph) => { const i = el("input", { type, placeholder: ph || "", "aria-label": label, step: type === "number" ? "any" : null, min: type === "number" ? "0" : null }); i.value = val; i.addEventListener("change", () => save(k, i.value.trim())); return el("label", { class: "trip-f" }, el("span", { text: label }), i); };
   const fr = iso => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const subtitle = [dest ? dest : "", start && end ? "du " + fr(start) + " au " + fr(end) : start ? "à partir du " + fr(start) : ""].filter(Boolean).join(" · ");
-  const head = el("div", { class: "card trip-head" }, el("h3", { class: "trip-title", text: "Notre voyage de noces" }), subtitle ? el("p", { class: "trip-sub", text: subtitle }) : "",
-    el("div", { class: "trip-info" }, fld("Ville de départ", "text", from, "trip_from", "ex. Paris, Lagny-sur-Marne…"), fld("Destination", "text", dest, "trip_dest", "ex. Lisbonne, Japon, Corse…"), fld("Départ", "date", start, "trip_start"), fld("Retour", "date", end, "trip_end"), fld("Budget du voyage (€)", "number", budget || "", "trip_budget", "ex. 4000")),
+  const info = el("div", { class: "trip-info" }, fld("Ville de départ", "text", from, "trip_from", "ex. Paris…"), fld("Destination", "text", dest, "trip_dest", "ex. Lisbonne, Japon…"), fld("Départ", "date", start, "trip_start"), fld("Retour", "date", end, "trip_end"), fld("Budget (€)", "number", bud, "trip_budget"));
+  info.hidden = !orgState.tripEdit && !!(dest || start);
+  const summary = el("div", { class: "trip-line" },
+    el("b", { class: "trip-route", text: dest ? (from ? from + " → " : "") + dest : "Notre voyage de noces" }),
+    start ? el("span", { class: "gl-b", text: "du " + fr(start) + (end ? " au " + fr(end) : "") }) : "",
+    el("button", { type: "button", class: "ibtn sm", title: "Modifier destination, dates et budget", "aria-label": "Modifier le voyage", onclick: () => { orgState.tripEdit = !orgState.tripEdit; info.hidden = !orgState.tripEdit; } }, uic("crayon", 15)));
+  const head = el("div", { class: "trip-head2" }, summary, info,
     el("div", { class: "plan-tabs trip-tabs", role: "tablist", "aria-label": "Voyage de noces" }, ...TRIP_VIEWS.map(([k, l]) => el("button", { type: "button", role: "tab", class: "plan-tab" + (k === key ? " on" : ""), "aria-selected": String(k === key), text: l, onclick: () => renderOrg(k) }))));
   const sum = el("div", { class: "org-sum" }), chip = (label, value, cls) => sum.append(el("div", { class: "sum-chip " + (cls || "") }, el("b", { text: value }), el("span", { text: label })));
   const books = all.filter(r => TRIP_BOOK.includes(r.kind)), days = all.filter(r => r.kind === "Étape"), todo = all.filter(r => TRIP_TODO.includes(r.kind));
   const sp = (a, f) => a.reduce((t, r) => t + (Number(r[f]) || 0), 0), booked = sp(books, "price"), paid = sp(books, "paid"), planned = sp(days, "price"), total = booked + planned;
   if (start) { const d = daysBetween(todayISO(), start); chip(d > 0 ? "avant le départ" : d === 0 ? "départ" : "voyage commencé", d > 0 ? d + " j" : d === 0 ? "aujourd'hui" : "✓", "c-kid"); }
   if (budget > 0) { chip("budget du voyage", eur(budget), "c-link"); chip(budget - total >= 0 ? "encore disponible" : "dépassement", eur(Math.abs(budget - total)), budget - total >= 0 ? "good" : "warn"); }
-  chip("réservé", eur(booked), "c-alg"); if (planned) chip("activités prévues", eur(planned), "c-hand");
-  chip("payé", eur(paid), "c-ok"); if (paid > 0 && booked - paid > 0.005) chip("reste à payer", eur(booked - paid), "warn");
+  if (booked) chip("réservé", eur(booked), "c-alg"); if (planned) chip("activités prévues", eur(planned), "c-hand");
+  if (paid > 0) chip("payé", eur(paid), "c-ok"); if (paid > 0 && booked - paid > 0.005) chip("reste à payer", eur(booked - paid), "warn");
   if (todo.length) chip("à faire", todo.filter(r => r.done).length + " / " + todo.length, todo.every(r => r.done) ? "good" : "c-wait");
   return { head, sum, start };
 }
@@ -2270,14 +2275,17 @@ async function journalSpace(host, author, alive) {
   };
   // formulaire d'entrée
   const dIn = el("input", { type: "date", "aria-label": "Date" }), kIn = el("select", { "aria-label": "Type" }, ...JOURNAL.kinds.map(k => el("option", { value: k, text: k + " — " + JOURNAL.hint[k] }))), tIn = el("input", { type: "text", maxlength: "120", placeholder: "Titre (facultatif)", "aria-label": "Titre" }), bIn = el("textarea", { rows: "5", maxlength: "8000", placeholder: "Écrivez ici : ce que vous pensez, ce que vous avez à faire, une surprise pour l'autre, ce qu'il s'est passé aujourd'hui…", "aria-label": "Texte" });
+  let byLs = ""; try { byLs = localStorage.getItem("mariage:by") || ""; } catch {}
+  const byIn = el("div", { class: "gl-seg jb-by", role: "group", "aria-label": "Écrit par" }, ...[["cassiana", "Cassiana"], ["matthieu", "Matthieu"]].map(([v, l]) => el("button", { type: "button", class: "gl-sb", "data-by": v, style: "--c:" + (v === "cassiana" ? "#8a2f4f" : "#245a94"), text: l, onclick: e => { byIn.dataset.v = v; byIn.querySelectorAll(".gl-sb").forEach(x => x.classList.toggle("on", x.dataset.by === v)); try { localStorage.setItem("mariage:by", v); } catch {} } })));
+  byIn.dataset.v = byLs; byIn.querySelectorAll(".gl-sb").forEach(x => x.classList.toggle("on", x.dataset.by === byLs));
   const goBtn = el("button", { class: "btn solid", type: "submit", text: "Ajouter au journal" }), cancelBtn = el("button", { class: "btn small", type: "button", text: "Annuler la modification", hidden: true });
   const reset = () => { editing = null; dIn.value = todayISO(); kIn.value = shared ? "Mémo" : "Pensée"; tIn.value = ""; bIn.value = ""; goBtn.textContent = "Ajouter au journal"; cancelBtn.hidden = true; };
   reset(); cancelBtn.addEventListener("click", reset);
-  const form = el("form", { class: "card j-form", novalidate: true }, el("div", { class: "j-row" }, el("label", {}, el("span", { text: "Date" }), dIn), el("label", { class: "grow" }, el("span", { text: "Type" }), kIn)), tIn, bIn, el("div", { class: "j-act" }, goBtn, cancelBtn));
+  const form = el("form", { class: "card j-form", novalidate: true }, shared ? el("div", { class: "jb-bywrap" }, el("span", { class: "gl-ql", text: "Écrit par" }), byIn) : "", el("div", { class: "j-row" }, el("label", {}, el("span", { text: "Date" }), dIn), el("label", { class: "grow" }, el("span", { text: "Type" }), kIn)), tIn, bIn, el("div", { class: "j-act" }, goBtn, cancelBtn));
   form.addEventListener("submit", async e => { e.preventDefault(); if (!bIn.value.trim()) return showToast(J_ERR.vide);
     goBtn.disabled = true;
     try { const r = await jRpc("journal_save", { p_author: author, p_code: code(), p_id: editing ? editing.id : null, p_date: dIn.value || todayISO(), p_kind: kIn.value, p_title: tIn.value, p_body: bIn.value, p_done: editing ? !!editing.done : false });
-      if (!r.ok) { showToast(J_ERR[r.error] || "Non enregistré."); goBtn.disabled = false; return; } showToast(editing ? "Page modifiée." : "Page ajoutée au journal."); jState.page = editing ? editing.id : "last"; jState.compose = false; journalSpace(host, author, alive);
+      if (!r.ok) { showToast(J_ERR[r.error] || "Non enregistré."); goBtn.disabled = false; return; } if (shared && byIn.dataset.v) { try { await jRpc("journal_set_by", { p_id: r.id || (editing && editing.id), p_by: byIn.dataset.v }); } catch {} } showToast(editing ? "Page modifiée." : "Page ajoutée au journal."); jState.page = editing ? editing.id : "last"; jState.compose = false; journalSpace(host, author, alive);
     } catch (err) { showToast(orgErr(err)); goBtn.disabled = false; } });
   // liste
   const list = el("div", { class: "j-list" });
@@ -2326,7 +2334,7 @@ async function journalSpace(host, author, alive) {
     if (kinds.length > 1) left.append(el("div", { class: "jb-kinds" }, ...[["", "Tout"], ...kinds.map(k => [k, k])].map(([k, l]) => el("button", { type: "button", class: "jb-k" + ((jState.filter || "") === k ? " on" : ""), style: "--c:" + (JKIND_COL[k] || "#6d6a58"), text: l, onclick: () => { jState.filter = k; jState.page = "last"; jState.compose = false; drawBook(); } }))));
     const toc = el("ol", { class: "jb-toc" });
     all.forEach((en, n) => toc.append(el("li", { class: n === i && !composing ? "on" : "", style: "--c:" + (JKIND_COL[en.kind] || "#8d8d80") },
-      el("button", { type: "button", onclick: () => { jState.page = en.id; jState.compose = false; drawBook(n > i ? "next" : "prev"); } }, el("span", { class: "jb-n", text: String(n + 1) }), el("span", { class: "jb-d", text: new Date(en.entry_date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }), el("span", { class: "jb-t" }, en.title || en.body.slice(0, 40)), en.kind === "À faire" ? el("span", { class: "jb-chk", text: en.done ? "fait" : "" }) : ""))));
+      el("button", { type: "button", onclick: () => { jState.page = en.id; jState.compose = false; drawBook(n > i ? "next" : "prev"); } }, el("span", { class: "jb-n", text: String(n + 1) }), el("span", { class: "jb-d", text: new Date(en.entry_date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }), el("span", { class: "jb-t" }, en.title || en.body.slice(0, 40)), shared && en.written_by ? el("span", { class: "jb-by " + en.written_by, text: en.written_by === "cassiana" ? "C" : "M", title: "Écrit par " + (en.written_by === "cassiana" ? "Cassiana" : "Matthieu") }) : "", en.kind === "À faire" ? el("span", { class: "jb-chk", text: en.done ? "fait" : "" }) : ""))));
     left.append(all.length ? toc : el("p", { class: "jb-empty", text: "Aucune page pour l'instant." }));
     const right = el("div", { class: "jb-page jb-right" + (dir ? " flip-" + dir : "") });
     if (composing) {
@@ -2335,11 +2343,11 @@ async function journalSpace(host, author, alive) {
     } else if (cur) {
       const en = cur, done = en.kind === "À faire" && en.done;
       const cb = en.kind === "À faire" ? el("input", { type: "checkbox", class: "j-cb", "aria-label": "Fait", checked: !!en.done, onchange: async e => { try { await save(en, { p_done: e.target.checked }); en.done = e.target.checked; drawBook(); } catch (er) { showToast(orgErr(er)); e.target.checked = !!en.done; } } }) : "";
-      right.append(el("div", { class: "jb-top" }, el("span", { class: "jb-kind", style: "--c:" + (JKIND_COL[en.kind] || "#8d8d80"), text: en.kind }), el("span", { class: "jb-pg", text: "page " + (i + 1) + " / " + all.length }),
-          el("button", { type: "button", class: "ibtn sm", title: "Modifier cette page", "aria-label": "Modifier", onclick: () => { editing = en; dIn.value = en.entry_date; kIn.value = en.kind; tIn.value = en.title || ""; bIn.value = en.body; goBtn.textContent = "Enregistrer la page"; jState.compose = true; drawBook(); } }, uic("crayon", 15)),
+      right.append(el("div", { class: "jb-top" }, el("span", { class: "jb-kind", style: "--c:" + (JKIND_COL[en.kind] || "#8d8d80"), text: en.kind }), shared && en.written_by ? el("span", { class: "jb-wby " + en.written_by, text: "par " + (en.written_by === "cassiana" ? "Cassiana" : "Matthieu") }) : "", el("span", { class: "jb-pg", text: "page " + (i + 1) + " / " + all.length }),
+          el("button", { type: "button", class: "ibtn sm", title: "Modifier cette page", "aria-label": "Modifier", onclick: () => { editing = en; dIn.value = en.entry_date; kIn.value = en.kind; tIn.value = en.title || ""; bIn.value = en.body; goBtn.textContent = "Enregistrer la page"; if (shared && en.written_by) { byIn.dataset.v = en.written_by; byIn.querySelectorAll(".gl-sb").forEach(x => x.classList.toggle("on", x.dataset.by === en.written_by)); } jState.compose = true; drawBook(); } }, uic("crayon", 15)),
           el("button", { type: "button", class: "ibtn sm", title: "Supprimer cette page", "aria-label": "Supprimer", onclick: async () => { if (!window.confirm("Supprimer cette page ? Cette action est définitive.")) return; try { const r = await jRpc("journal_delete", { p_author: author, p_code: code(), p_id: en.id }); if (!r.ok) { showToast(J_ERR[r.error] || "Non supprimée."); return; } jState.page = "last"; journalSpace(host, author, alive); } catch (er) { showToast(orgErr(er)); } } }, uic("corbeille", 15))),
         el("h3", { class: "jb-date", text: longDate(en.entry_date) }), en.title ? el("h4", { class: "jb-title" + (done ? " done" : ""), text: en.title }) : "", cb ? el("div", { class: "jb-cbrow" }, cb, el("span", { text: done ? "Fait" : "À faire" })) : "",
-        el("p", { class: "jb-body", text: en.body }), el("small", { class: "jb-foot", text: "écrit le " + new Date(en.created_at).toLocaleDateString("fr-FR") + " à " + new Date(en.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) }),
+        el("p", { class: "jb-body", text: en.body }), el("small", { class: "jb-foot", text: (shared && en.written_by ? "écrit par " + (en.written_by === "cassiana" ? "Cassiana" : "Matthieu") + " le " : "écrit le ") + new Date(en.created_at).toLocaleDateString("fr-FR") + " à " + new Date(en.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) }),
         el("div", { class: "jb-nav" }, el("button", { type: "button", class: "ibtn", disabled: i <= 0, title: "Page précédente", "aria-label": "Page précédente", onclick: () => { jState.page = all[i - 1].id; drawBook("prev"); } }, el("span", { class: "rot-l" }, uic("haut", 18))), el("button", { type: "button", class: "ibtn", disabled: i >= all.length - 1, title: "Page suivante", "aria-label": "Page suivante", onclick: () => { jState.page = all[i + 1].id; drawBook("next"); } }, el("span", { class: "rot-r" }, uic("haut", 18)))));
     }
     book.replaceChildren(left, el("div", { class: "jb-spine" }), right);

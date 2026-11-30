@@ -670,3 +670,17 @@ notify pgrst, 'reload schema';
 -- 29. Décoration : image du produit (lien d'une photo)
 alter table public.org_deco add column if not exists img text;
 notify pgrst, 'reload schema';
+
+-- 30. Notes communes : savoir qui a écrit chaque page
+alter table public.org_journal add column if not exists written_by text check (written_by in ('cassiana','matthieu'));
+create or replace function public.journal_set_by(p_id uuid, p_by text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then return jsonb_build_object('ok', false, 'error', 'refusé'); end if;
+  if p_by is not null and p_by not in ('cassiana','matthieu') then return jsonb_build_object('ok', false, 'error', 'auteur invalide'); end if;
+  update public.org_journal set written_by = p_by where id = p_id and author = 'commun';
+  return jsonb_build_object('ok', true);
+end $$;
+revoke execute on function public.journal_set_by(uuid, text) from public, anon;
+grant execute on function public.journal_set_by(uuid, text) to authenticated;
+notify pgrst, 'reload schema';
