@@ -1095,6 +1095,23 @@ body.editing #org-fab{display:none!important}
 .af-tagw.w1{width:190px}.af-tagw.w2{width:104px}.af-tagw.w3{width:130px}.af-tagw.w4{width:84px}.af-tagw.w5{width:240px;gap:5px}
 .af-tagw .gl-b{max-width:none;overflow:visible}.af-tagw.w5 .gl-b.dc-l{max-width:190px;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1250px){.af-tagw.w5,.af-tagw.w4{display:none}}
+.admin-layout{position:relative;z-index:5}
+body:has(.admin-layout) .corner{z-index:1}
+.admin-side{background:rgba(245,241,232,.92);border-radius:16px;padding:6px}
+.admin-work{background:transparent}
+/* Aujourd'hui : plus de couleur */
+.today-head .count{background:linear-gradient(135deg,#4f5020,#76773f 60%,#c58a1a)!important}
+.verse-card{background:linear-gradient(180deg,#efe6f7,#f7f1ea)!important;border-top:5px solid #7d5aa6!important}
+.verse-card .verse-text{color:#4a2f6b}
+.td-card{border-top:5px solid var(--tc)!important;padding:14px 16px}.td-tasks{--tc:#2f8a86;background:#e6f2f1!important}.td-guests{--tc:#4f8a5b;background:#e5f0e4!important}
+.td-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}.td-h h3{margin:0;flex:1}.td-h .ico{color:var(--tc)}
+.td-list{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:5px}
+.td-list li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#fff;border-left:5px solid #8a8a7a}.td-list li.td-late{border-left-color:#b3402f;background:#fbeae6}.td-list li.td-soon{border-left-color:#d0762b}.td-list li.td-far{border-left-color:#3d6a97}
+.td-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-d{font-size:.78rem;font-weight:700;padding:2px 10px;border-radius:999px;background:#e4dfcb;color:#5e5a44;white-space:nowrap}.td-d.late{background:#b3402f;color:#fff}.td-d.soon{background:#d0762b;color:#fff}.td-d.far{background:#3d6a97;color:#fff}
+.td-big{display:flex;gap:10px;margin:6px 0 8px}.td-st{flex:1;text-align:center;padding:10px 6px;border-radius:12px;color:#fff}.td-st b{display:block;font-size:2rem;line-height:1;font-family:var(--script);font-weight:400}.td-st span{font-size:.8rem}
+.td-st.ok{background:#3f7d3a}.td-st.wait{background:#c58a1a}.td-st.no{background:#b3402f}
+.td-card .vbar{margin:4px 0 8px}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2974,7 +2991,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301021"></script>
+<script src="organisation.js?v=202611301023"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

@@ -2613,13 +2613,19 @@ async function renderToday() {
     const gl = await orgStore.list("org_guests").catch(() => []);
     const rep = gl.length ? [] : await store.listResponses().catch(() => []);
     const oui = gl.length ? gl.filter(r => r.presence === "OUI").length : rep.filter(r => r.presence !== "non").length, non = gl.length ? gl.filter(r => r.presence === "NON").length : rep.filter(r => r.presence === "non").length, att = gl.filter(r => !r.presence || r.presence === "ATT").length;
+    const rel = r => { if (!r.due) return ["sans date", "none"]; const n = daysBetween(todayISO(), r.due); return [n < 0 ? "en retard · " + frDate(r.due) : n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n <= 31 ? "dans " + n + " j" : frDate(r.due), n < 0 ? "late" : n <= 14 ? "soon" : "far"]; };
+    const allT = await orgStore.list("org_tasks"), nDone = allT.filter(t => statusOf(t) === "Terminé").length;
+    const gt = gl.length || rep.length, tot = gl.length || (oui + non);
     cols.append(
-      el("div", { class: "card" }, el("h3", { text: "À faire bientôt" }), tasks.length
-        ? el("ul", { class: "today-list" }, ...tasks.map(t => el("li", { class: t.due && t.due < todayISO() ? "late" : "" }, el("span", { text: t.title }), el("small", { text: t.due ? frDate(t.due) : "sans date" }))))
-        : el("p", { class: "hint", text: "Aucune tâche en attente." }),
-        el("button", { class: "btn small", type: "button", text: "Ouvrir les tâches", onclick: () => { showMain("org"); renderOrg("tasks"); } })),
-      el("div", { class: "card" }, el("h3", { text: "Réponses des invités" }), el("p", { class: "bignum", text: oui + " présent" + (oui > 1 ? "s" : "") }), el("p", { class: "hint", text: non + " absent" + (non > 1 ? "s" : "") + (gl.length ? " · " + att + " en attente" : "") + " · date limite : 9 juillet 2027" }),
-        el("button", { class: "btn small", type: "button", text: "Voir les invités", onclick: () => { showMain("org"); renderOrg("guests"); } })));
+      el("div", { class: "card td-card td-tasks" }, el("div", { class: "td-h" }, uic("liste", 20), el("h3", { text: "À faire bientôt" }), el("span", { class: "gl-b", text: nDone + " / " + allT.length + " faites" })),
+        visBar([[nDone, "#3f7d3a", "Terminées"], [allT.length - nDone, "#d8d2bd", "Restantes"]]),
+        tasks.length ? el("ul", { class: "td-list" }, ...tasks.map(t => { const [txt, tone] = rel(t); return el("li", { class: "td-" + tone }, el("span", { class: "td-t", text: t.title }), t.cat ? el("span", { class: "gl-b catb", style: "--c2:" + catCol(t.cat), text: t.cat }) : "", el("span", { class: "td-d " + tone, text: txt })); })) : el("p", { class: "hint", text: "Aucune tâche en attente." }),
+        el("button", { class: "btn small", type: "button", onclick: () => { showMain("org"); renderOrg("tasks"); } }, "Ouvrir les tâches")),
+      el("div", { class: "card td-card td-guests" }, el("div", { class: "td-h" }, uic("famille", 20), el("h3", { text: "Réponses des invités" })),
+        el("div", { class: "td-big" }, el("div", { class: "td-st ok" }, el("b", { text: String(oui) }), el("span", { text: "présent" + (oui > 1 ? "s" : "") })), el("div", { class: "td-st wait" }, el("b", { text: String(att) }), el("span", { text: "en attente" })), el("div", { class: "td-st no" }, el("b", { text: String(non) }), el("span", { text: "absent" + (non > 1 ? "s" : "") }))),
+        visBar([[oui, "#3f7d3a", "Présents"], [att, "#c58a1a", "En attente"], [non, "#b3402f", "Absents"]]),
+        el("p", { class: "hint", text: "Date limite des réponses : 9 juillet 2027" }),
+        el("button", { class: "btn small", type: "button", onclick: () => { showMain("org"); renderOrg("guests"); } }, "Voir les invités")));
   } catch {}
 }
 
