@@ -1295,7 +1295,7 @@ function rmPrint(rm, steps, who) {
 }
 function roadmapPanel(ctx) {
   const { list, rm, all, steps, guests, ready } = ctx;
-  const wrap = el("section", { class: "card rm-panel" });
+  const wrap = el("section", { class: "rm-panel" });
   if (!ready) return el("section", { class: "card rm-panel" }, el("h3", { text: "Feuilles de route par invité" }), el("p", { class: "hint", text: "Pour activer les feuilles de route, exécutez une fois supabase-tout-en-un.sql dans Supabase, puis rechargez la page." }));
   const go = id => { orgState.rmId = id; renderOrg("timeline"); };
   const stepsOf = id => all.filter(r => (r.roadmap_id || null) === id);
@@ -1305,15 +1305,19 @@ function roadmapPanel(ctx) {
   const opt = (v, t) => el("option", { value: v, text: t });
   const profs = list.filter(r => r.kind === "profile"), gsheets = list.filter(r => r.kind !== "profile");
 
-  // sélecteur + bouton de création
-  const sel = el("select", { "aria-label": "Planning affiché" }, opt("", "Déroulé général (tout le monde)"));
-  if (profs.length) sel.append(el("optgroup", { label: "Modèles par profil" }, ...profs.map(r => opt(r.id, r.name))));
-  if (gsheets.length) sel.append(el("optgroup", { label: "Feuilles d'invités" }, ...gsheets.map(r => opt(r.id, nm(r) + " · " + r.status))));
-  sel.value = rm ? rm.id : ""; sel.addEventListener("change", () => go(sel.value || null));
+  // onglets façon feuilles Excel : déroulé général, modèles, puis une feuille par invité
   const openCreate = preset => { orgState.rmCreate = preset || {}; renderOrg("timeline"); };
-  wrap.append(el("div", { class: "rm-head" },
-    el("h3", { text: rm ? (rm.kind === "profile" ? "Modèle « " + rm.name + " »" : "Feuille de route de " + nm(rm)) : "Feuilles de route" }),
-    el("div", { class: "rm-pick" }, el("label", {}, el("span", { text: "Afficher" }), sel), el("button", { type: "button", class: "btn small solid", onclick: () => openCreate({}) }, withIc("plus", "Nouvelle feuille de route", 16)))));
+  const tabBtn = (id, label, r) => {
+    const on = (rm ? rm.id : null) === id;
+    const b = el("button", { type: "button", role: "tab", class: "plan-tab rm-tab" + (on ? " on" : "") + (r && r.kind === "profile" ? " model" : ""), "aria-selected": String(on), title: r ? nm(r) + " · " + (r.status || "À faire") + (r.sent ? " · envoyée" : "") : "Déroulé de tout le monde", onclick: () => { orgState.rmList = false; go(id); } });
+    if (r) b.append(el("span", { class: "rm-dot " + (r.status === "Terminée" ? "ok" : r.status === "En cours" ? "wait" : "") }));
+    b.append(label); if (r && r.sent) b.append(uic("valider", 13));
+    return b;
+  };
+  const tabs = el("div", { class: "plan-tabs rm-tabs", role: "tablist", "aria-label": "Feuilles de route" }, tabBtn(null, "Déroulé général"), ...profs.map(r => tabBtn(r.id, r.name, r)), ...gsheets.map(r => tabBtn(r.id, nm(r), r)),
+    el("button", { type: "button", class: "plan-tab plan-add", title: "Nouvelle feuille de route", "aria-label": "Nouvelle feuille de route", onclick: () => openCreate({}) }, uic("plus", 16)));
+  const listBtn = list.length ? el("button", { type: "button", class: "ibtn" + (orgState.rmList ? " on" : ""), title: "Vue d'ensemble : avancement et envoi de toutes les feuilles", "aria-label": "Vue d'ensemble des feuilles de route", onclick: () => { orgState.rmList = !orgState.rmList; if (orgState.rmList) orgState.rmId = null; renderOrg("timeline"); } }, uic("liste", 18)) : "";
+  wrap.append(el("div", { class: "rm-bar" }, tabs, listBtn));
 
   // création
   if (orgState.rmCreate) {
@@ -1389,7 +1393,7 @@ function roadmapPanel(ctx) {
           if (!window.confirm("Supprimer cette feuille de route et ses " + steps.length + " étape(s) ?")) return;
           try { await remote.from("org_timeline").delete().eq("roadmap_id", rm.id); const { error } = await remote.from("org_roadmaps").delete().eq("id", rm.id); if (error) throw error; showToast("Feuille supprimée"); go(null); } catch (e) { showToast(orgErr(e)); }
         } })));
-  } else if (list.length) {   // vue d'ensemble : retrouver, filtrer, suivre
+  } else if (list.length && orgState.rmList) {   // vue d'ensemble : retrouver, filtrer, suivre
     const f = orgState.rmFilter || (orgState.rmFilter = { kind: "", status: "", sent: "" });
     const fsel = (label, key, opts) => { const s = el("select", { "aria-label": label }, ...opts.map(([v, t]) => opt(v, t))); s.value = f[key]; s.addEventListener("change", () => { f[key] = s.value; renderOrg("timeline"); }); return s; };
     const shown = list.filter(r => (!f.kind || (f.kind === "profile") === (r.kind === "profile")) && (!f.status || r.status === f.status) && (!f.sent || (f.sent === "yes") === !!r.sent));
