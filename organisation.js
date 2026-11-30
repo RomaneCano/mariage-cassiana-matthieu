@@ -1649,12 +1649,12 @@ function linesView(cfg) {
 }
 const tlMins = t => { if (!t) return null; const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
 const tlDur = r => { const a = tlMins(r.time), b = tlMins(r.end_time); if (a == null || b == null || b <= a) return ""; const d = b - a; return d >= 60 ? Math.floor(d / 60) + " h" + (d % 60 ? " " + String(d % 60).padStart(2, "0") : "") : d + " min"; };
-const slotW = (node, w) => el("span", { class: "slotw", style: "width:" + w + "px" }, node || "");
+const slotW = (node, w) => el("span", { class: "slotw" + (w ? "" : " flex"), style: w ? "width:" + w + "px" : "" }, node || "");
 function lineCfg(key, M, rows) {
   if (key === "timeline") return { key, M, rows, titleKey: "title", color: r => KIND_COL[r.kind] || KIND_COL["Autre"],
     lead: r => el("span", { class: "ln-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("b", { class: "ln-end", text: "→ " + rmHm(r.end_time) }) : el("small", { text: "fin ?" })),
     title: r => el("b", { class: "ln-title", text: r.title || "—" }),
-    badges: r => [slotW(r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", 130), slotW(tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : "", 80), slotW(r.place ? el("span", { class: "gl-b" }, uic("lieu", 13), " " + r.place) : "", 260), slotW(r.game ? el("span", { class: "gl-b" }, uic("fete", 14), " " + r.game) : "", 170)],
+    badges: r => [slotW(r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", 130), slotW(tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : "", 80), slotW(r.place ? el("span", { class: "gl-b place", title: r.place }, uic("lieu", 13), " " + r.place) : "", 0), slotW(r.game ? el("span", { class: "gl-b" }, uic("fete", 14), " " + r.game) : "", 170)],
     kv: r => [["Lieu", r.place], ["Jeu / activité", r.game], ["Qui", r.who], ["Notes", r.notes]] };
   const late = r => !r.done && r.due && r.due < todayISO();
   const monthOf = r => { if (statusOf(r) === "Terminé") return "Terminées"; if (!r.due) return "Sans échéance"; const d = new Date(r.due + "T12:00:00"); const m = d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return m.charAt(0).toUpperCase() + m.slice(1); };

@@ -968,6 +968,10 @@ body{--ink:#2f3012}
 #tab-so .tbl tbody tr:nth-child(odd){background:#eef0dc}#tab-so .tbl tbody tr:nth-child(even){background:#f3e8d3}
 #tab-fq .tbl tbody tr:nth-child(odd){background:#e3ecf5}#tab-fq .tbl tbody tr:nth-child(even){background:#efe6f4}
 @media print{.site-fab,.pop-form{display:none!important}}
+.fq-ans{font-size:.82rem;opacity:.7;max-width:70ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fq-order tr:nth-child(4n+1),#fq-order tr:nth-child(4n+2){background:#e3ecf5}#fq-order tr:nth-child(4n+3),#fq-order tr:nth-child(4n){background:#efe6f4}
+.slotw.flex{flex:1 1 220px;width:auto}.gl-b.place{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+.ln-item .gl-badges{overflow:visible}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -1654,9 +1658,8 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
         </div>
 
         <div id="tab-fq" hidden>
-      <h3 class="cat">Ordre des questions</h3>
+      <h3 class="cat">Questions</h3>
           <div class="tbl" style="margin-bottom:22px"><table><tbody id="fq-order"></tbody></table></div>
-      <h3 class="cat">Questions ajoutées</h3>
           <button type="button" class="org-fab site-fab" data-pop="faq-form" title="Ajouter une question" aria-label="Ajouter une question">+</button>
           <form class="card pop-form" id="faq-form" novalidate hidden>
             <h3>Ajouter une question</h3>
@@ -1665,11 +1668,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
             <button class="btn solid" type="submit">Ajouter à la page Questions</button>
             <p class="msg" id="fq-msg" role="status" hidden></p>
           </form>
-          <div class="tbl"><table>
-            <thead><tr><th>Question</th><th>Réponse</th><th></th></tr></thead>
-            <tbody id="fq-rows"></tbody>
-          </table></div>
-          <p class="empty" id="fq-empty" hidden>Aucune question ajoutée. Toutes les questions, de base ou ajoutées, se modifient avec « Modifier » dans la liste ci-dessus.</p>
+
         </div>
       </div>
     </section>
@@ -2328,21 +2327,19 @@ function renderFaqOrder(host = $("#fq-order")){
         edited ? el("button", { class: "btn small", type: "button", text: "Rétablir le texte d'origine", onclick: async () => { const e = { ...state.faqEdits }; delete e[it.key]; try { await store.setSetting("faq_edits", JSON.stringify(e)); state.faqEdits = e; showToast("Texte d'origine rétabli"); afterSave(); } catch (err) { showToast("Non rétabli : " + explainErr(err)); } } }) : ""),
       msg)));
     host.append(el("tr", {},
-      el("td", { text: it.f[0] + (edited ? "  (modifiée)" : "") }),
+      el("td", {}, el("b", { text: it.f[0] + (edited ? "  (modifiée)" : "") }), el("div", { class: "fq-ans", text: it.f[1] })),
       el("td", { style: "white-space:nowrap" },
         el("button", { class: "ibtn", type: "button", text: "✏️", title: "Modifier", "aria-label": "Modifier la question " + it.f[0], onclick: () => { editRow.hidden = !editRow.hidden; if (!editRow.hidden) qIn.focus(); } }), " ",
         el("button", { class: "ibtn", type: "button", text: "▲", "aria-label": "Monter la question " + it.f[0], disabled: i === 0, onclick: () => move(i, -1) }), " ",
-        el("button", { class: "ibtn", type: "button", text: "▼", "aria-label": "Descendre la question " + it.f[0], disabled: i === items.length - 1, onclick: () => move(i, 1) }))), editRow);
+        el("button", { class: "ibtn", type: "button", text: "▼", "aria-label": "Descendre la question " + it.f[0], disabled: i === items.length - 1, onclick: () => move(i, 1) }),
+        isBase ? "" : el("button", { class: "ibtn", type: "button", text: "🗑️", title: "Supprimer cette question", "aria-label": "Supprimer la question " + it.f[0], onclick: async () => { if (!window.confirm("Supprimer cette question ?")) return; try { await store.deleteFaqExtra(it.key.slice(1)); afterSave(); } catch (e) { showToast("Non supprimée : " + explainErr(e)); } } }))), editRow);
   });
 }
 async function renderFaqAdmin(){
   await loadFaqOrder(); 
-  const rows = $("#fq-rows"); rows.replaceChildren();
   let list = [];
-  try { list = await store.listFaqExtra(); } catch { $("#fq-empty").hidden = false; return; }
-  state.faqExtra = list; $("#fq-empty").hidden = list.length > 0; renderFaqOrder(); renderFaq();
-  list.forEach(x => rows.append(el("tr",{}, el("td",{text:x.q}), el("td",{text:x.a}),
-    el("td",{}, el("button",{class:"ibtn",type:"button",text:"🗑️",title:"Supprimer","aria-label":"Supprimer la question " + x.q,onclick: async () => { await store.deleteFaqExtra(x.id); renderFaqAdmin(); renderFaq(); }})))));
+  try { list = await store.listFaqExtra(); } catch { return; }
+  state.faqExtra = list; renderFaqOrder(); renderFaq();
 }
 async function loadPotField(){ try { $("#pot-url").value = await store.getSetting("cagnotte_url"); } catch {} }
 
@@ -2779,7 +2776,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300920"></script>
+<script src="organisation.js?v=202611300921"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
