@@ -819,6 +819,9 @@ details.org-card>summary.org-sum-row{padding:5px 10px 5px 26px;min-height:0;font
 .deco-env .h-row{display:inline-flex;align-items:center;gap:6px;margin:0}.deco-env b{font-size:.88rem;font-weight:600}
 .deco-env input{width:96px!important;min-height:30px!important;padding:2px 8px!important;font-size:.9rem;text-align:right}
 .deco-env .hint,.deco-env span{font-size:.88rem}
+/* Budget : lignes colorées selon le règlement */
+.org-card.bd-paid{background:#dcebd6!important;border-left:6px solid #3f7d3a}.org-card.bd-part{background:#f6e8c4!important;border-left:6px solid #c58a1a}.org-card.bd-none{border-left:6px solid #b3402f}
+.org-card.bd-paid>summary:hover{background:#d0e3c9}.org-card.bd-part>summary:hover{background:#f1ddaa}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}

@@ -834,6 +834,7 @@ async function renderOrg(key) {
   return r;
 }
 const getDecoBudget = async () => { try { return Number(String((await store.getSetting("deco_budget")) || "").replace(",", ".")) || 0; } catch { return 0; } };
+const bdState = r => { const e = Number(r.estimated) || 0, p = Number(r.paid) || 0; return (e > 0 && p >= e - 0.5) || (e <= 0 && p > 0) ? "paid" : p > 0 ? "part" : "none"; };   // réglé en entier / en partie / rien payé
 const decoPlanned = r => (Number(r.unit) || 0) * (Number(r.qty) || 0);
 const decoBought = r => r.bought === true || (r.bought == null && Number(r.paid) > 0);   // anciennes lignes : un montant payé vaut « acheté »
 const decoSpent = r => decoBought(r) ? (Number(r.paid) > 0 ? Number(r.paid) : decoPlanned(r)) : 0;   // le prix d'achat réel prime sur « prix à l'unité × nombre »
@@ -1880,7 +1881,7 @@ async function renderOrgInner(key) {
       el("button", { class: "ibtn", type: "button", text: "⊞", title: "Tout déplier", "aria-label": "Tout déplier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = true; }) }),
       el("button", { class: "ibtn", type: "button", text: "⊟", title: "Tout replier", "aria-label": "Tout replier", onclick: () => list.querySelectorAll("details.org-card").forEach(d => { d.open = false; }) }));
     host.append(bar2);
-    let lastCat = null;
+    let lastCat = null; const lastBd = { l: null, h: null };
     const payCls = (est, paid) => { est = Number(est) || 0; paid = Number(paid) || 0; return est <= 0 && paid <= 0 ? "" : paid >= est - 0.005 ? "pay-ok" : paid > 0 ? "pay-part" : "pay-no"; };
     const badge = st => { const c = RETAINED.includes(st) ? "ok" : st === "Refusé (NON)" ? "no" : /attente|donner/i.test(st || "") ? "wait" : ""; return el("span", { class: "st-badge " + c, text: st || "—" }); };
     const sumFor = r => {
@@ -1914,9 +1915,9 @@ async function renderOrgInner(key) {
     shown.forEach((r, i) => {
       if (key === "trip_days" && (r.date || "") !== lastCat) { lastCat = r.date || ""; list.append(el("h3", { class: "org-grp", text: r.date ? new Date(r.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Sans date" })); }
       if (key === "after" && afterPhase(r) !== lastCat) { lastCat = afterPhase(r); list.append(afterPhaseHead(lastCat, rows)); }
-      if (key === "budget" && r.cat !== lastCat) { lastCat = r.cat; const inCat = rows.filter(x => x.cat === r.cat), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), pdc = inCat.reduce((a, x) => a + (Number(x.paid) || 0), 0); list.append(el("div", { class: "org-grp bd-grp" }, el("span", { text: r.cat || "Sans poste" }), el("span", { class: "num", text: eur(sub) }), el("span", { class: "num", text: pdc ? eur(pdc) : "" }), el("span", { class: "num", text: "" }))); }
+      if (key === "budget") { const tgt = bdState(r) === "paid" ? hist : list, k = tgt === hist ? "h" : "l"; if (lastBd[k] !== r.cat) { lastBd[k] = r.cat; const inCat = rows.filter(x => x.cat === r.cat && (bdState(x) === "paid") === (tgt === hist)), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), pdc = inCat.reduce((a, x) => a + (Number(x.paid) || 0), 0); tgt.append(el("div", { class: "org-grp bd-grp" }, el("span", { text: r.cat || "Sans poste" }), el("span", { class: "num", text: eur(sub) }), el("span", { class: "num", text: pdc ? eur(pdc) : "" }), el("span", { class: "num", text: "" }))); } }
       if (key === "vendors" && r.role !== lastCat) { lastCat = r.role; list.append(el("h3", { class: "org-grp", text: (r.role || "Autre") + " · " + rows.filter(x => x.role === r.role).length })); }
-      const card = el("details", { class: "card org-card", "data-rid": r.id });
+      const card = el("details", { class: "card org-card" + (key === "budget" ? " bd-" + bdState(r) : ""), "data-rid": r.id });
       if (orgOpen.has(r.id)) card.open = true;
       card.addEventListener("toggle", () => { if (card.open) orgOpen.add(r.id); else orgOpen.delete(r.id); });
       const head = el("summary", { class: "org-sum-row" }); const fill = () => head.replaceChildren(...sumFor(r)); fill();
@@ -1945,7 +1946,7 @@ async function renderOrgInner(key) {
         card.append(head, el("div", { class: "org-card-body" }, ed ? g : afterView(r), ed ? afterFiles(r) : "", acts));
       } else
       card.append(head, el("div", { class: "org-card-body" }, g, (key === "trip_book" || key === "trip_days") ? helpRow(r) : key === "after" ? afterExtras(r) : "", acts));
-      (key === "deco" && decoBought(r) ? hist : list).append(card);
+      (key === "deco" ? decoBought(r) : key === "budget" ? bdState(r) === "paid" : false) ? hist.append(card) : list.append(card);
     });
     if (key === "budget" && decoS && (decoS.count || decoS.env)) {
       const dec = (Number(decoS.total) || 0) - (Number(decoS.paid) || 0);
@@ -1954,6 +1955,7 @@ async function renderOrgInner(key) {
     }
     if (key === "budget") list.prepend(el("div", { class: "bd-head" }, el("span", { text: "Dépense" }), el("span", { text: "Prévu" }), el("span", { text: "Payé" }), el("span", { text: "Reste" })));
     host.append(list);
+    if (key === "budget" && hist.children.length) { const done = rows.filter(r => bdState(r) === "paid"); hist.prepend(el("div", { class: "bd-head" }, el("span", { text: "Dépense" }), el("span", { text: "Prévu" }), el("span", { text: "Payé" }), el("span", { text: "Reste" }))); host.append(el("details", { class: "deco-hist" }, el("summary", {}, "Historique · " + done.length + " dépense" + (done.length > 1 ? "s" : "") + " réglée" + (done.length > 1 ? "s" : "") + " · " + eur(done.reduce((a, r) => a + (Number(r.paid) || 0), 0))), hist)); }
     if (key === "deco" && hist.children.length) { const done = rows.filter(decoBought); host.append(el("details", { class: "deco-hist" }, el("summary", {}, "Historique · " + done.length + " achat" + (done.length > 1 ? "s" : "") + " payé" + (done.length > 1 ? "s" : "") + " · " + eur2(done.reduce((a, r) => a + decoSpent(r), 0))), hist)); }
     if (key === "deco" && rows.length) host.append(saleFold(rows));   // revente : section repliée en bas de page, pour plus tard
     return;
