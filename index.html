@@ -1008,9 +1008,11 @@ body{--ink:#2f3012}
 #org-body[data-key="seating"] .seat-tools{margin-left:0!important}
 /* Sélection multiple : seule la case de sélection (rouge) reste visible, les cases « payé / fait » sont masquées */
 .sel-mode .org-sum-row .af-t>input[type=checkbox],.sel-mode .gl-head .ln-check input{display:none!important}
-.sel-mode .sel-box{accent-color:#b3402f;width:20px!important;height:20px!important;outline:2px solid #b3402f;outline-offset:2px;border-radius:4px;cursor:pointer}
-.sel-mode .org-card,.sel-mode .gl-item{box-shadow:inset 0 0 0 1px rgba(179,64,47,.25)}
-.sel-mode .org-card:has(.sel-box:checked),.sel-mode .gl-item:has(.sel-box:checked){box-shadow:inset 0 0 0 3px #b3402f}
+.sel-mode .sel-box{width:18px!important;height:18px!important;accent-color:var(--olive);cursor:pointer;outline:0;margin:0}
+.sel-mode .gl-item:has(.sel-box:checked){box-shadow:inset 0 0 0 2px var(--olive)}
+/* seulement quand la ligne a déjà une autre case (payé / fait) : sélection en rouge bien distincte */
+#org-body:is([data-key="deco"],[data-key="tasks"],[data-key="after"],[data-key="trip_todo"]).sel-mode .sel-box{accent-color:#b3402f;width:20px!important;height:20px!important;outline:2px solid #b3402f;outline-offset:2px;border-radius:4px}
+#org-body:is([data-key="deco"],[data-key="after"],[data-key="trip_todo"]).sel-mode .org-card:has(.sel-box:checked),#org-body[data-key="tasks"].sel-mode .gl-item:has(.sel-box:checked){box-shadow:inset 0 0 0 3px #b3402f}
 /* Édition des textes : contours discrets, barre compacte */
 body.editing [data-ed]{outline:0!important;border-radius:4px;transition:background .12s}
 body.editing [data-ed]:hover{background:rgba(118,119,63,.14)}
@@ -2901,7 +2903,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300944"></script>
+<script src="organisation.js?v=202611300945"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
