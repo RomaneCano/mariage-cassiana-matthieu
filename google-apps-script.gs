@@ -114,7 +114,7 @@ function handleInvite(rec) {
     '<p style="margin:22px 0"><a href="' + lien + '" style="background:#4f5020;color:#f5f1e8;text-decoration:none;padding:12px 26px;border-radius:999px">Confirmer ma présence</a></p>' +
     "<p>Nous avons hâte de partager ce jour avec vous.<br><i>Cassiana &amp; Matthieu</i></p></div>";
   try {
-    MailApp.sendEmail({ to: to, subject: "Cassiana & Matthieu vous invitent à leur mariage, le 9 octobre 2027", body: texte, htmlBody: html, name: "Cassiana & Matthieu", replyTo: REPLY_TO });
+    MailApp.sendEmail({ to: to, subject: "Cassiana & Matthieu vous invitent à leur mariage, le 9 octobre 2027", body: texte, htmlBody: htmlFinal, name: "Cassiana & Matthieu", replyTo: REPLY_TO });
   } catch (err) { return jsonOut({ ok: false, error: "Envoi impossible : " + err }); }
   cache.put(ck, "1", 21600);
   return jsonOut({ ok: true });
@@ -166,6 +166,9 @@ function handleRoadmap(rec) {
     '<table style="border-collapse:collapse;width:100%;margin:6px 0 10px">' + rows + "</table>" +
     '<p style="margin:18px 0 0;font-size:16px;line-height:1.55;color:#4a4a2c">Si vous avez la moindre question, répondez simplement à ce message.<br>Nous avons hâte de partager cette journée avec vous !</p>' +
     '<p style="margin:14px 0 0;font-size:20px;font-style:italic;color:#8a3b2b">Avec toute notre affection,<br>Cassiana &amp; Matthieu</p></div></div></div>';
+  // le site peut fournir la mise en page complète de l'e-mail (HTML nettoyé ici : pas de script, pas de gestionnaire d'événement)
+  let htmlFinal = html;
+  if (typeof rec.html === "string" && rec.html.length > 50 && rec.html.length < 120000) htmlFinal = rec.html.replace(/<\s*(script|iframe|object|embed|link|meta|form)[\s\S]*?(<\/\s*\1\s*>|>)/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, "").replace(/javascript:/gi, "");
   try {
     MailApp.sendEmail({ to: to, subject: "Votre feuille de route pour le mariage de Cassiana & Matthieu, le 9 octobre 2027", body: texte, htmlBody: html, name: "Cassiana & Matthieu", replyTo: REPLY_TO });
   } catch (err) { return jsonOut({ ok: false, error: "Envoi impossible : " + err }); }
