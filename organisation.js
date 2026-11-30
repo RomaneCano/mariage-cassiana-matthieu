@@ -1311,7 +1311,7 @@ function roadmapPanel(ctx) {
   sel.value = rm ? rm.id : ""; sel.addEventListener("change", () => go(sel.value || null));
   const openCreate = preset => { orgState.rmCreate = preset || {}; renderOrg("timeline"); };
   wrap.append(el("div", { class: "rm-head" },
-    el("h3", { text: rm ? (rm.kind === "profile" ? "Modèle « " + rm.name + " »" : "Feuille de route de " + nm(rm)) : "Feuilles de route par invité" }),
+    el("h3", { text: rm ? (rm.kind === "profile" ? "Modèle « " + rm.name + " »" : "Feuille de route de " + nm(rm)) : "Feuilles de route" }),
     el("div", { class: "rm-pick" }, el("label", {}, el("span", { text: "Afficher" }), sel), el("button", { type: "button", class: "btn small solid", onclick: () => openCreate({}) }, withIc("plus", "Nouvelle feuille de route", 16)))));
 
   // création
@@ -1563,6 +1563,69 @@ function guestsView(rows) {
   if (!rows.length) wrap.append(el("div", { class: "empty-ico" }, icon("Agneau couché", 44)), el("p", { class: "empty", text: "Aucun invité. Ajoutez le premier avec ＋." }));
   return wrap;
 }
+/* --- Listes en lignes (Jour J, Tâches) : lignes synthétiques colorées ; la fiche s'ouvre au clic, le crayon permet de modifier --- */
+function linesView(cfg) {
+  const { M, rows, key } = cfg, list = el("div", { class: "gl-list ln-list" });
+  const upd = async (r, patch) => { try { const p2 = cfg.patch ? cfg.patch(r, patch) : patch; await orgStore.update(M.table, r.id, p2); Object.assign(r, p2); redraw(r); } catch (e) { showToast(orgErr(e)); } };
+  const redraw = r => { const old = list.querySelector('[data-rid="' + r.id + '"]'); if (old) old.replaceWith(item(r)); };
+  const headOf = (r, open) => {
+    const lead = cfg.lead ? cfg.lead(r, upd) : "", pill = cfg.pill ? cfg.pill(r) : null;
+    const head = el("div", { class: "gl-head", role: "button", tabindex: "0", "aria-expanded": String(open) }, lead, cfg.title(r), el("div", { class: "gl-badges" }, ...cfg.badges(r)),
+      pill ? el("span", { class: "gl-pill", style: pill.color ? "background:" + pill.color : "", text: pill.text }) : "",
+      el("button", { type: "button", class: "ibtn sm", title: "Modifier", "aria-label": "Modifier", text: "✏️", onclick: e => { e.stopPropagation(); orgOpen.add(r.id); if (guestEdit.has(r.id)) guestEdit.delete(r.id); else guestEdit.add(r.id); redraw(r); } }),
+      el("button", { type: "button", class: "ibtn sm", title: "Supprimer", "aria-label": "Supprimer", text: "🗑️", onclick: async e => { e.stopPropagation(); if (!window.confirm("Supprimer « " + (r[cfg.titleKey] || "cette ligne") + " » ?")) return; try { await orgStore.remove(M.table, r.id); orgOpen.delete(r.id); guestEdit.delete(r.id); renderOrg(key); } catch (er) { showToast(orgErr(er)); } } }));
+    const toggle = () => { if (orgOpen.has(r.id)) orgOpen.delete(r.id); else orgOpen.add(r.id); redraw(r); };
+    head.addEventListener("click", toggle); head.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === head) { e.preventDefault(); toggle(); } });
+    return head;
+  };
+  const card = r => {
+    const box = el("div", { class: "gl-card" });
+    if (cfg.quick) { const q = cfg.quick(r, upd); if (q) box.append(el("div", { class: "gl-quick" }, q)); }
+    const kvs = cfg.kv(r).filter(([, v]) => v);
+    box.append(kvs.length ? el("div", { class: "gl-kvs" }, ...kvs.map(([l, v]) => el("div", { class: "gl-kv" }, el("span", { text: l }), el("b", { text: v })))) : el("p", { class: "hint", text: "Aucun autre détail." }));
+    return box;
+  };
+  const form = r => {
+    const g = el("div", { class: "gl-form" });
+    M.fields.filter(f => f.t !== "check" && !f.noform && !(cfg.skip || []).includes(f.k)).forEach(f => {
+      const inp = fieldInput(f, r[f.k], r);
+      const commit = async () => { try { const v = readInput(f, inp); await orgStore.update(M.table, r.id, cfg.patch ? cfg.patch(r, { [f.k]: v }) : { [f.k]: v }); Object.assign(r, cfg.patch ? cfg.patch(r, { [f.k]: v }) : { [f.k]: v }); const it = list.querySelector('[data-rid="' + r.id + '"]'); if (it) { it.style.setProperty("--c", cfg.color(r)); it.className = "gl-item ln-item " + (cfg.cls ? cfg.cls(r) : "") + (orgOpen.has(r.id) ? " open" : ""); it.querySelector(".gl-head").replaceWith(headOf(r, true)); } } catch (e) { showToast(orgErr(e)); } };
+      if (f.t === "time" || f.t === "date" || f.t === "number") { let tm = null; const flush = () => { if (tm) { clearTimeout(tm); tm = null; commit(); } }; inp.addEventListener("change", () => { clearTimeout(tm); tm = setTimeout(flush, 1400); }); inp.addEventListener("blur", flush); }
+      else inp.addEventListener("change", commit);
+      g.append(el("label", { class: "gl-f" + (f.t === "long" || f.wide ? " wide" : "") }, el("span", { text: f.l }), inp));
+    });
+    g.append(el("div", { class: "gl-done" }, el("button", { type: "button", class: "btn small solid", text: "Terminé", onclick: () => { guestEdit.delete(r.id); renderOrg(key); } })));
+    return g;
+  };
+  const item = r => {
+    const open = orgOpen.has(r.id), ed = guestEdit.has(r.id);
+    const it = el("div", { class: "gl-item ln-item " + (cfg.cls ? cfg.cls(r) : "") + (open ? " open" : ""), "data-rid": r.id, style: "--c:" + cfg.color(r) });
+    it.append(headOf(r, open)); if (open) it.append(ed ? form(r) : card(r));
+    return it;
+  };
+  let lastG = null;
+  rows.forEach(r => { if (cfg.group) { const g = cfg.group(r); if (g !== lastG) { lastG = g; if (g) list.append(el("h3", { class: "org-grp", text: g })); } } list.append(item(r)); });
+  return list;
+}
+const tlMins = t => { if (!t) return null; const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
+const tlDur = r => { const a = tlMins(r.time), b = tlMins(r.end_time); if (a == null || b == null || b <= a) return ""; const d = b - a; return d >= 60 ? Math.floor(d / 60) + " h" + (d % 60 ? " " + String(d % 60).padStart(2, "0") : "") : d + " min"; };
+function lineCfg(key, M, rows) {
+  if (key === "timeline") return { key, M, rows, titleKey: "title", color: r => KIND_COL[r.kind] || KIND_COL["Autre"],
+    lead: r => el("span", { class: "ln-time" }, el("b", { text: rmHm(r.time) }), r.end_time ? el("small", { text: "→ " + rmHm(r.end_time) }) : ""),
+    title: r => el("b", { class: "ln-title", text: r.title || "—" }),
+    badges: r => [r.kind ? el("span", { class: "gl-b ln-kind", text: r.kind }) : "", r.place ? el("span", { class: "gl-b" }, uic("lieu", 13), " " + r.place) : "", r.game ? el("span", { class: "gl-b" }, uic("fete", 14), " " + r.game) : "", tlDur(r) ? el("span", { class: "gl-b ln-dur", text: tlDur(r) }) : ""],
+    kv: r => [["Lieu", r.place], ["Jeu / activité", r.game], ["Qui", r.who], ["Notes", r.notes]] };
+  const late = r => !r.done && r.due && r.due < todayISO();
+  return { key, M, rows, titleKey: "title", skip: ["status"], color: r => late(r) ? "#b3402f" : statusOf(r) === "Terminé" ? "#3f7d3a" : statusOf(r) === "En cours" ? "#3d6a97" : statusOf(r) === "En attente de retour" ? "#c58a1a" : "#8a8a7a",
+    cls: r => "tk-" + (late(r) ? "late" : statusOf(r) === "Terminé" ? "done" : statusOf(r) === "En cours" ? "run" : statusOf(r) === "En attente de retour" ? "wait" : "todo"),
+    patch: (r, p) => { const q = { ...p }; if ("done" in q) q.status = q.done ? "Terminé" : (statusOf(r) === "Terminé" ? "À faire" : statusOf(r)); if ("status" in q) q.done = q.status === "Terminé"; return q; },
+    lead: (r, upd) => { const cb = el("input", { type: "checkbox", "aria-label": "Fait" }); cb.checked = statusOf(r) === "Terminé"; cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", () => upd(r, { done: cb.checked })); return el("span", { class: "ln-check" }, cb); },
+    title: r => el("b", { class: "ln-title" + (statusOf(r) === "Terminé" ? " done" : ""), text: r.title || "—" }),
+    badges: r => [r.cat ? el("span", { class: "gl-b", text: r.cat }) : "", r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, "pour le " + frDate(r.due)) : "", r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : ""],
+    pill: r => ({ text: late(r) ? "En retard" : statusOf(r), color: late(r) ? "#b3402f" : null }),
+    quick: (r, upd) => el("div", {}, el("span", { class: "gl-ql", text: "Avancement" }), el("div", { class: "gl-seg" }, ...STATUS_TASK.map(st => el("button", { type: "button", class: "gl-sb" + (statusOf(r) === st ? " on" : ""), style: "--c:" + ({ "À faire": "#8a8a7a", "En cours": "#3d6a97", "En attente de retour": "#c58a1a", "Terminé": "#3f7d3a" }[st]), text: st, onclick: () => upd(r, { status: st }) })))),
+    kv: r => [["Échéance", r.due ? frDate(r.due) : ""], ["Qui", r.who], ["Catégorie", r.cat], ["Notes", r.notes]] };
+}
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
@@ -1725,7 +1788,7 @@ async function renderOrgInner(key) {
       rowsEls().forEach(x => {
         const cb = el("input", { type: "checkbox", class: "sel-box", "aria-label": "Sélectionner cette ligne" });
         cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", refresh);
-        if (x.tagName === "TR") x.prepend(el("td", { class: "sel-td" }, cb)); else { const sm = x.querySelector("summary"); if (sm) sm.append(cb); }
+        if (x.tagName === "TR") x.prepend(el("td", { class: "sel-td" }, cb)); else { const sm = x.querySelector("summary") || x.querySelector(".gl-head"); if (sm) sm.prepend(cb); }
       });
       const go = el("button", { type: "button", class: "btn small danger", disabled: true, onclick: async () => {
         const ids = picked(); if (!ids.length) return;
@@ -1742,7 +1805,6 @@ async function renderOrgInner(key) {
   }
   host.append(bar);
   if (sheetForm) host.append(sheetForm);
-  if (key === "timeline" && rows.length) host.append(timelinePanel(rows, tlGames));
   if (key === "games" && rows.length) host.append(gamesBoard(rows));
 
   if (key === "seating" && rows.length) { const sp = await seatPlan(rows); if (tok !== orgTok) return; host.append(sp); }
@@ -1858,6 +1920,7 @@ async function renderOrgInner(key) {
     if (key === "deco" && rows.length) host.append(saleFold(rows));   // revente : section repliée en bas de page, pour plus tard
     return;
   }
+  if (key === "timeline" || key === "tasks") { host.append(linesView(lineCfg(key, M, shown))); return; }
   const table = el("table", { class: "org-table" + (key === "guests" ? " guests" : "") });
   table.append(el("thead", {}, el("tr", {}, ...M.fields.map(f => el("th", { text: f.l })), ...(key === "seating" ? [el("th", { text: "Ordre" })] : []), ...(key === "after" ? [el("th", { text: "Ouvrir" })] : []), ...(key === "guests" ? [el("th", { text: "Envoi de l'invitation" })] : []), el("th", {}))));
   const tb = el("tbody");
@@ -2225,6 +2288,22 @@ Object.assign(ICONS, {
   "ui-fichier": '<path d="M36 10H16v44h32V22z" class="ln"/><path d="M36 10v12h12" class="ln"/>',
   "ui-famille": '<circle cx="24" cy="22" r="7" class="ln"/><circle cx="44" cy="26" r="5.5" class="ln"/><path d="M10 52c0-11 6-18 14-18s14 7 14 18M38 36c8-2 16 3 16 14" class="ln"/>',
   "ui-fete": '<path d="M14 52l8-26 20 20z" class="ln"/><path d="M34 14v6M46 20l-4 4M52 32h-6" class="ln"/>',
+  "ui-soleil": '<circle cx="32" cy="32" r="10" class="ln"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" class="ln"/>',
+  "ui-globe": '<circle cx="32" cy="32" r="22" class="ln"/><ellipse cx="32" cy="32" rx="10" ry="22" class="ln"/><path d="M10 32h44" class="ln"/>',
+  "ui-photo": '<rect x="8" y="14" width="48" height="36" rx="5" class="ln"/><circle cx="23" cy="27" r="4" class="ln"/><path d="M8 44l14-12 12 10 8-6 14 12" class="ln"/>',
+  "ui-livre": '<path d="M10 14h18a5 5 0 0 1 4 2 5 5 0 0 1 4-2h18v36H36a5 5 0 0 0-4 2 5 5 0 0 0-4-2H10z" class="ln"/><path d="M32 16v36" class="ln"/>',
+  "ui-organisation": '<rect x="16" y="12" width="32" height="42" rx="4" class="ln"/><path d="M26 8h12v8H26z" class="ln"/><path d="M24 29h16M24 39h16" class="ln"/>',
+  "ui-table": '<circle cx="32" cy="32" r="12" class="ln"/><circle cx="32" cy="11" r="4.5" class="ln"/><circle cx="32" cy="53" r="4.5" class="ln"/><circle cx="11" cy="32" r="4.5" class="ln"/><circle cx="53" cy="32" r="4.5" class="ln"/>',
+  "ui-euro": '<circle cx="32" cy="32" r="22" class="ln"/><path d="M41 22a12 12 0 1 0 0 20M19 29h18M19 36h16" class="ln"/>',
+  "ui-vase": '<path d="M24 10h16M27 10v9c-9 6-13 15-9 26a6 6 0 0 0 6 6h16a6 6 0 0 0 6-6c4-11 0-20-9-26v-9" class="ln"/>',
+  "ui-liste": '<path d="M13 19l4 4 8-9M13 37l4 4 8-9" class="ln"/><path d="M33 20h20M33 38h20M13 54h40" class="ln"/>',
+  "ui-calendrier": '<rect x="10" y="14" width="44" height="40" rx="5" class="ln"/><path d="M10 26h44M22 8v10M42 8v10" class="ln"/>',
+  "ui-de": '<rect x="12" y="12" width="40" height="40" rx="8" class="ln"/><circle cx="23" cy="23" r="2.2" class="dot"/><circle cx="41" cy="23" r="2.2" class="dot"/><circle cx="32" cy="32" r="2.2" class="dot"/><circle cx="23" cy="41" r="2.2" class="dot"/><circle cx="41" cy="41" r="2.2" class="dot"/>',
+  "ui-carnet": '<rect x="14" y="8" width="36" height="48" rx="4" class="ln"/><path d="M23 8v48M31 22h13M31 31h13" class="ln"/>',
+  "ui-avion": '<path d="M55 10L9 29l17 8 8 17z" class="ln"/><path d="M26 37L55 10" class="ln"/>',
+  "ui-alliances": '<circle cx="24" cy="38" r="14" class="ln"/><circle cx="41" cy="38" r="14" class="ln"/><path d="M32 8l4 5-4 5-4-5z" class="ln"/>',
+  "ui-musique": '<circle cx="18" cy="47" r="7" class="ln"/><circle cx="44" cy="41" r="7" class="ln"/><path d="M25 47V16l26-6v31" class="ln"/>',
+  "ui-cadeau": '<rect x="10" y="26" width="44" height="12" rx="2" class="ln"/><path d="M14 38v16h36V38M32 26v28M32 26c-9-1-15-8-11-13s11 3 11 13c0-10 7-18 11-13s-2 12-11 13" class="ln"/>',
   "ui-cadenas": '<rect x="14" y="28" width="36" height="26" rx="5" class="ln"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" class="ln"/>',
 });
 const uic = (name, size) => { const s = el("span", { class: "ico", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 64 64" width="' + (size || 18) + '" height="' + (size || 18) + '" aria-hidden="true">' + ICONS["ui-" + name] + "</svg>"; return s; };
@@ -2279,14 +2358,18 @@ async function renderToday() {
 /* ---------------------------------------------------------------------------
    6. Navigation de l'espace mariés
    --------------------------------------------------------------------------- */
-const MAINS = ["today", "site", "org", "photos", "pray"];
+const MAINS = ["today", "site", "org", "photos", "pray"], LATER_KEYS = ["trip", "after"];
+const isLaterKey = k => LATER_KEYS.includes(k) || String(k).startsWith("trip_");
 function showMain(k) {
-  MAINS.forEach(m => { const s = document.querySelector('[data-main-sec="' + m + '"]'); if (s) s.hidden = m !== k; });
+  const sec = k === "later" ? "org" : k;
+  MAINS.forEach(m => { const x = document.querySelector('[data-main-sec="' + m + '"]'); if (x) x.hidden = m !== sec; });
   document.querySelectorAll("[data-main]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.main === k)));
   try { sessionStorage.setItem("mariage:main", k); } catch {}
+  if (k === "org" && isLaterKey(orgState.key)) orgState.key = "guests";
+  if (k === "later" && !isLaterKey(orgState.key)) orgState.key = "trip";
   syncSide();
   if (k === "today") renderToday();
-  if (k === "org") renderOrg(orgState.key);
+  if (k === "org" || k === "later") renderOrg(orgState.key);
   if (k === "photos") renderPhotoAdmin();
   if (k === "pray") renderPrayer();
 }
@@ -2296,16 +2379,17 @@ function buildAdminShell() {
   panel.querySelector(".admin-top").remove();
   const site = el("section", { "data-main-sec": "site", hidden: true });
   site.append(editCard, ...rest);
-  const MAIN_DEF = [["today", "Aujourd'hui"], ["org", "Organisation"], ["site", "Le site"], ["photos", "Photos"], ["pray", "Prière"]];
+  const MAIN_DEF = [["today", "Aujourd'hui"], ["org", "Organisation"], ["later", "Après le mariage"], ["site", "Le site"], ["photos", "Photos"], ["pray", "Prière"]];
   const mainBtn = ([k, l]) => el("button", { type: "button", class: "side-main", "data-main": k, "aria-pressed": "false", text: l, onclick: () => showMain(k) });
   const siteTabs = rest.find(n => n.classList && n.classList.contains("admin-tabs")); if (siteTabs) siteTabs.remove();
   const siteRest = rest.filter(n => n !== siteTabs);
   site.append(editCard, ...siteRest.filter(n => n !== editCard));
-  const ORG_TABS = [["guests", "Invités"], ["seating", "Plan de tables"], ["budget", "Budget"], ["deco", "Décoration et papeterie"], ["tasks", "Tâches"], ["timeline", "Jour J"], ["games", "Jeux"], ["notes", "Journal"], ["trip", "Voyage de noces"], ["after", "Après le mariage"]];
-  const orgTabs = el("div", { class: "admin-tabs", role: "group", "aria-label": "Organisation" }, ...ORG_TABS.map(([k, l]) => el("button", { type: "button", "data-org": k, "aria-pressed": "false", class: SIDE_EXTRA.includes(k) ? "org-extra" : "", text: l, onclick: () => renderOrg(k) })));
-  const moreBtn = el("button", { type: "button", class: "side-more", id: "side-more", text: "⋯", title: "Voyage de noces, Après le mariage", "aria-label": "Autres onglets", onclick: () => { orgState.more = !orgState.more; syncSide(); } });
+  const ORG_TABS = [["guests", "Invités"], ["seating", "Plan de tables"], ["budget", "Budget"], ["deco", "Décoration et papeterie"], ["tasks", "Tâches"], ["timeline", "Jour J"], ["games", "Jeux"], ["notes", "Journal"]];
+  const LATER_TABS = [["trip", "Voyage de noces"], ["after", "Démarches"]];
+  const orgTabs = el("div", { class: "admin-tabs", role: "group", "aria-label": "Organisation" }, ...ORG_TABS.map(([k, l]) => el("button", { type: "button", "data-org": k, "aria-pressed": "false", text: l, onclick: () => renderOrg(k) })));
+  const laterTabs = el("div", { class: "admin-tabs", role: "group", "aria-label": "Après" }, ...LATER_TABS.map(([k, l]) => el("button", { type: "button", "data-org": k, "aria-pressed": "false", text: l, onclick: () => renderOrg(k) })));
   const group = (k, ...subs) => el("div", { class: "side-group", "data-g": k }, mainBtn(MAIN_DEF.find(x => x[0] === k)), ...subs);
-  const nav = el("nav", { class: "side-nav", "aria-label": "Espaces" }, group("today"), group("org", el("div", { class: "side-sub" }, orgTabs, moreBtn)), group("site", el("div", { class: "side-sub" }, siteTabs || "")), group("photos"), group("pray"));
+  const nav = el("nav", { class: "side-nav", "aria-label": "Espaces" }, group("today"), group("org", el("div", { class: "side-sub" }, orgTabs)), group("later", el("div", { class: "side-sub" }, laterTabs)), group("site", el("div", { class: "side-sub" }, siteTabs || "")), group("photos"), group("pray"));
   const sortBtn = el("button", { type: "button", class: "ibtn", id: "tab-sort", "aria-pressed": "false", title: "Réorganiser les onglets", "aria-label": "Réorganiser les onglets", text: "↕", onclick: () => { const on = !document.body.classList.contains("sorting"); document.body.classList.toggle("sorting", on); sortBtn.setAttribute("aria-pressed", String(on)); sortBtn.title = on ? "Terminer la réorganisation" : "Réorganiser les onglets"; sortBtn.textContent = on ? "✓" : "↕"; if (on) syncSide(true); } });
   logout.className = "ibtn"; logout.textContent = "🚪"; logout.title = "Se déconnecter"; logout.setAttribute("aria-label", "Se déconnecter");
   gUndo.top = el("button", { type: "button", class: "ibtn undo-top", hidden: true, "aria-label": "Annuler la dernière modification", text: "↶", onclick: () => gUndoRun() });
@@ -2314,32 +2398,25 @@ function buildAdminShell() {
   const org = el("section", { "data-main-sec": "org", hidden: true }, el("div", { id: "org-body" }));
   const photos = el("section", { "data-main-sec": "photos", hidden: true }, titled("h3", "cat", "Rameau d'olivier", "Photos du mariage", 28), el("div", { id: "photos-admin" }));
   const pray = el("section", { "data-main-sec": "pray", hidden: true }, titled("h3", "cat", "Calice", "Prière du jour", 28), el("div", { id: "pray-body" }));
-  const ICO = { today: "Soleil", site: "Croix", org: "Agneau", photos: "Rameau d'olivier", pray: "Calice" };
-  nav.querySelectorAll("[data-main]").forEach(b => b.prepend(icon(ICO[b.dataset.main], 20)));
-  const OICO = { after: "Alliances", trip: "Soleil", tasks: "Bougie", budget: "Épi de blé", deco: "Bougie", games: "Cartes", guests: "Alliances", seating: "Agneau couché", timeline: "Croix", notes: "Rameau d'olivier" };
-  org.querySelectorAll("[data-org]").forEach(b => b.prepend(icon(OICO[b.dataset.org], 18)));
-  orgTabs.querySelectorAll("[data-org]").forEach(b => b.prepend(icon(OICO[b.dataset.org], 18)));
-  const SICO = { al: "Épi de blé", so: "Musique", fq: "Bougie", gi: "Poisson" };
-  site.querySelectorAll("[data-tab]").forEach(b => { if (SICO[b.dataset.tab]) b.prepend(icon(SICO[b.dataset.tab], 18)); });
-  if (siteTabs) siteTabs.querySelectorAll("[data-tab]").forEach(b => { if (SICO[b.dataset.tab]) b.prepend(icon(SICO[b.dataset.tab], 18)); });
+  const ICO = { today: "soleil", org: "organisation", later: "alliances", site: "globe", photos: "photo", pray: "livre" };
+  nav.querySelectorAll("[data-main]").forEach(b => b.prepend(uic(ICO[b.dataset.main], 19)));
+  const OICO = { guests: "famille", seating: "table", budget: "euro", deco: "vase", tasks: "liste", timeline: "calendrier", games: "de", notes: "carnet", trip: "avion", after: "fichier" };
+  [orgTabs, laterTabs].forEach(c => c.querySelectorAll("[data-org]").forEach(b => b.prepend(uic(OICO[b.dataset.org], 17))));
+  const SICO = { al: "courrier", so: "musique", fq: "question", gi: "cadeau" };
+  if (siteTabs) siteTabs.querySelectorAll("[data-tab]").forEach(b => { if (SICO[b.dataset.tab]) b.prepend(uic(SICO[b.dataset.tab], 17)); });
   const side = el("aside", { class: "admin-side" }, nav, tools);
   panel.replaceChildren(el("div", { class: "admin-layout" }, side, el("div", { class: "admin-work" }, today, site, org, photos, pray)));
   setupTabSorting(panel);
   syncSide();
 }
-const SIDE_EXTRA = ["trip", "after"];
-/* Barre latérale : seuls les onglets du groupe affiché sont visibles ; Voyage de noces et Après le mariage restent rangés derrière « ⋯ » */
-function syncSide(forceMore) {
+/* Barre latérale : seuls les onglets du groupe affiché sont visibles */
+function syncSide() {
   const cur = (() => { try { return sessionStorage.getItem("mariage:main") || "today"; } catch { return "today"; } })();
   document.querySelectorAll(".side-group").forEach(g => g.classList.toggle("open", g.dataset.g === cur));
-  const key = orgState.key || "", activeExtra = SIDE_EXTRA.includes(key) || key.startsWith("trip_");
-  if (forceMore) orgState.more = true;
-  document.querySelectorAll(".org-extra").forEach(b => { b.hidden = !(orgState.more || (activeExtra && cur === "org")); });
-  const m = document.getElementById("side-more"); if (m) { m.setAttribute("aria-expanded", String(!!orgState.more)); m.textContent = orgState.more ? "▴" : "⋯"; }
 }
 
 /* --- Onglets déplaçables (glisser-déposer ou flèches), ordre enregistré --- */
-const TAB_GROUPS = [["org", '.admin-side .admin-tabs[aria-label="Organisation"]', "data-org"], ["site", '.admin-side .admin-tabs[aria-label="Catégories"]', "data-tab"]];
+const TAB_GROUPS = [["org", '.admin-side .admin-tabs[aria-label="Organisation"]', "data-org"], ["later", '.admin-side .admin-tabs[aria-label="Après"]', "data-org"], ["site", '.admin-side .admin-tabs[aria-label="Catégories"]', "data-tab"]];
 function readTabOrder(panel) { const o = {}; TAB_GROUPS.forEach(([g, sel, attr]) => { const box = panel.querySelector(sel); if (box) o[g] = [...box.children].map(b => b.getAttribute(attr)); }); return o; }
 let tabSaveTimer = null;
 function saveTabOrder(panel) {
