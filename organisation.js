@@ -1721,18 +1721,7 @@ function lineCfg(key, M, rows) {
 /* Petite image du produit quand un lien est renseigné (image de la page, via le service d'aperçu Microlink ; masquée si indisponible) */
 const thumbCache = (() => { try { return JSON.parse(localStorage.getItem("mariage:thumbs") || "{}"); } catch { return {}; } })();
 const thumbSave = () => { try { localStorage.setItem("mariage:thumbs", JSON.stringify(thumbCache)); } catch {} };
-function decoThumb(r) {
-  const src = (isUrl(r.img) ? r.img : "") || (isUrl(r.link) ? r.link : ""); if (!src) return "";
-  const img = el("img", { class: "dc-thumb", alt: "", loading: "lazy", referrerpolicy: "no-referrer", width: "48", height: "48" });
-  const ph = el("span", { class: "dc-thumb ph", title: "Pas d'image : collez le lien d'une photo dans la fiche" }, uic("lien", 18));
-  const holder = el("span", { class: "dc-th" }, ph);
-  const show = u => { img.onerror = () => { thumbCache[src] = ""; thumbSave(); }; img.onload = () => { if (img.naturalWidth >= 60 && img.naturalHeight >= 60) { ph.replaceWith(img); } else { thumbCache[src] = ""; thumbSave(); } }; img.src = u; };
-  const direct = isUrl(r.img) || /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(src);
-  if (direct) show(src);
-  else if (src in thumbCache) { if (thumbCache[src]) show(thumbCache[src]); }
-  else fetch("https://api.microlink.io/?url=" + encodeURIComponent(src)).then(x => x.json()).then(j => { const u = j && j.data && ((j.data.image && j.data.image.url) || ""); thumbCache[src] = u || ""; thumbSave(); if (u) show(u); }).catch(() => {});
-  return holder;
-}
+function decoThumb() { return ""; }   // miniatures retirées (affichage instable)
 /* Tables : une ligne par table avec toutes les infos (forme, remplissage, liste des invités) ; « cible » = la montrer sur le plan */
 async function seatLocate(id) {
   orgState.seatView = "plan"; await renderOrg("seating");
