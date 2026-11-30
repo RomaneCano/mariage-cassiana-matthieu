@@ -858,6 +858,22 @@ details.org-card>summary.org-sum-row{padding:5px 10px 5px 26px;min-height:0;font
 .today-cols .card,.today-head .card{border-top:4px solid var(--olive-soft)}.today-cols .card:nth-child(1){border-top-color:#2f8a86}.today-cols .card:nth-child(2){border-top-color:#4f8a5b}
 .verse-card{border-top:4px solid #7d5aa6}
 #org-body:is([data-key="budget"],[data-key="deco"],[data-key="games"],[data-key="vendors"],[data-key="seating"]){align-content:flex-start!important}
+/* Miniatures : image entière, sur fond blanc */
+.dc-thumb{width:48px!important;height:48px!important;object-fit:contain!important;background:#fff!important;padding:2px;border-radius:10px!important;border:1px solid var(--line)!important}
+/* Textes : couleurs plus contrastées */
+body{--ink:#2f3012}
+#org-body .org-sum-row b,#org-body .gl-name b,#org-body .ln-title{color:#2a2c0c}
+#org-body .org-sum .sum-chip b{font-size:1rem}
+.sum-chip.c-ok b,.sum-chip.good b{color:#2a6b1c}.sum-chip.warn b{color:#a3281a}.sum-chip.c-wait b{color:#946200}.sum-chip.c-link b{color:#245a94}.sum-chip.c-hand b{color:#6a3d99}.sum-chip.c-alg b{color:#a3592f}.sum-chip.c-kid b{color:#245a94}.sum-chip.c-all b{color:#3a3c12}
+#org-body[data-key="budget"] details.org-card>summary .num:nth-of-type(2),.bd-grp .num:first-of-type{color:#245a94;font-weight:600}
+#org-body[data-key="budget"] .num.pay-ok{color:#2a6b1c;font-weight:700}#org-body[data-key="budget"] .num.pay-part{color:#946200;font-weight:700}#org-body[data-key="budget"] .num.pay-no{color:#a3281a;font-weight:700}
+.bd-left.due{color:#a3281a!important}.bd-left.ok{color:#2a6b1c!important}
+.org-card .num{font-weight:600}
+.org-grp{letter-spacing:.1em}
+.admin-side .admin-tabs button{color:#3a3c12}.admin-side .admin-tabs button[aria-pressed="true"]{color:var(--tc,#2f3012)!important;font-weight:700}
+.side-main{color:#33350f}
+.gl-b.kid{color:#245a94}.gl-b.alg{color:#8a4f0c}.gl-b.chk{color:#6a3d99}.gl-b.mai{color:var(--c)}
+.ln-late{color:#a3281a!important}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2661,7 +2677,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300825"></script>
+<script src="organisation.js?v=202611300826"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>

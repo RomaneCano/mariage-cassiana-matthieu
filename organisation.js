@@ -1648,8 +1648,9 @@ function lineCfg(key, M, rows) {
 function decoThumb(r) {
   if (!isUrl(r.link)) return "";
   const direct = /\.(png|jpe?g|webp|gif|avif)(\?|#|$)/i.test(r.link);
-  const img = el("img", { class: "dc-thumb", alt: "", loading: "lazy", referrerpolicy: "no-referrer", width: "34", height: "34", src: direct ? r.link : "https://api.microlink.io/?embed=image.url&url=" + encodeURIComponent(r.link) });
+  const img = el("img", { class: "dc-thumb", alt: "", loading: "lazy", referrerpolicy: "no-referrer", width: "48", height: "48", src: direct ? r.link : "https://api.microlink.io/?embed=image.url&url=" + encodeURIComponent(r.link) });
   img.addEventListener("error", () => img.remove());
+  img.addEventListener("load", () => { if (img.naturalWidth < 80 || img.naturalHeight < 80) img.remove(); });   // favicons et vignettes minuscules : masqués
   return img;
 }
 /* Tables : une ligne par table avec toutes les infos (forme, remplissage, liste des invités) ; « cible » = la montrer sur le plan */
