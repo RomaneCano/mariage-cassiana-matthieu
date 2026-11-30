@@ -1504,7 +1504,7 @@ function planTabs(ctx) {
   const tabs = el("div", { class: "plan-tabs", role: "tablist", "aria-label": "Plans de tables" });
   const tab = (id, name) => el("button", { type: "button", role: "tab", class: "plan-tab" + (id === planId ? " on" : ""), "aria-selected": String(id === planId), text: name, onclick: () => go(id) });
   tabs.append(tab(null, mainName), ...plans.map(p => tab(p.id, p.name)),
-    el("button", { type: "button", class: "plan-tab plan-add", text: "＋", title: "Nouveau plan de tables", "aria-label": "Nouveau plan de tables", onclick: () => { orgState.planCreate = { name: "", src: "" }; renderOrg("seating"); } }));
+    el("button", { type: "button", class: "plan-tab plan-add", text: "＋", title: "Nouveau plan de tables", "aria-label": "Nouveau plan de tables", onclick: async () => { try { const used = new Set([mainName, ...plans.map(x => x.name)]); let n = plans.length + 2; while (used.has("Plan " + n)) n++; const [row] = await orgStore.insert("org_plans", { name: "Plan " + n, position: plans.length + 1 }); go(row.id); } catch (e) { showToast(orgErr(e)); } } }));
   const cur = plans.find(p => p.id === planId), curName = cur ? cur.name : mainName;
   const tools = el("div", { class: "plan-tools" },
     el("button", { type: "button", class: "ibtn", text: "✏️", title: "Renommer ce plan", "aria-label": "Renommer ce plan", onclick: async () => {
