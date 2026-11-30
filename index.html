@@ -261,7 +261,8 @@ body.editing [data-ed]{white-space:pre-wrap;outline:1.5px dashed var(--olive-sof
 body.editing [data-ed]:focus{outline:2px solid var(--olive);background:#fffdf3}
 [data-ed][data-empty]{display:none!important}
 body.editing [data-ed][data-empty]{display:inline-block!important;min-width:9em;min-height:1.3em;vertical-align:top}
-body.editing [data-ed][data-empty]::before{content:"(texte supprimé, cliquez pour réécrire)";opacity:.5;font-style:italic;font-size:.85em}
+body.editing [data-ed][data-empty][data-dup]{display:none!important}
+body.editing [data-ed][data-empty]::before{content:"Ajouter du texte";opacity:.5;font-style:italic;font-size:.85em}
 
 /* Espace mariés étendu : navigation, aujourd'hui, organisation, photos, prière */
 .admin-bar2{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 16px}
@@ -2793,6 +2794,8 @@ function prepareTexts(root = $("#public")){
     applyStyle(n, getStyle(n.dataset.key));
     if (editing) n.setAttribute("contenteditable", CE);
   });
+  const seen = new Set();   // un seul « Ajouter du texte » par paragraphe, même s'il était découpé en plusieurs morceaux
+  root.querySelectorAll("[data-ed]").forEach(n => { n.removeAttribute("data-dup"); if (!n.hasAttribute("data-empty")) return; const blk = (n.parentElement && n.parentElement.closest(TEXT_SEL)) || n; if (seen.has(blk)) n.setAttribute("data-dup", ""); else seen.add(blk); });
 }
 
 function setEditing(on){
@@ -3133,7 +3136,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301632"></script>
+<script src="organisation.js?v=202611301633"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
