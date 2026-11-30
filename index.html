@@ -1186,6 +1186,21 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 #org-body .rm-create .rm-gtools .btn{border-color:#e1dac3!important;background:transparent!important;color:var(--olive)!important;font-size:.8rem!important}
 #org-body .rm-create .rm-chk{font-size:.84rem;color:#6d6a58}
 #org-body .rm-create .rm-act{background:transparent!important;padding:0!important}
+/* Prière du jour : page de missel */
+#pray-body .verse-card{position:relative;max-width:820px;margin:18px auto 30px;padding:46px 48px 34px!important;border-radius:22px!important;border:1px solid #e3d3a6!important;border-top:6px solid #7d5aa6!important;background:radial-gradient(ellipse at 50% 0,#fff8e4 0,#fbf3dc 55%,#f6ecd0 100%)!important;box-shadow:0 10px 34px rgba(90,70,30,.14),inset 0 0 0 7px #fffdf5,inset 0 0 0 8px #e8d9ae}
+#pray-body .verse-card::before,#pray-body .verse-card::after{content:"";position:absolute;left:50%;width:130px;height:2px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#c9a24a,transparent)}
+#pray-body .verse-card::before,#pray-body .verse-card::after{display:none}
+#pray-body .verse-more,#pray-body .verse-more summary{border:0!important}
+#pray-body .verse-cross{width:58px!important;height:58px!important;color:#b58a2c!important;padding:12px;border-radius:50%;background:#fffdf3;border:2px solid #d9bb6a;box-shadow:0 3px 10px rgba(150,110,30,.22)}
+#pray-body .verse-day{margin-top:14px!important;color:#7d5aa6!important;font-weight:700;letter-spacing:.2em!important;font-size:.82rem!important}
+#pray-body .verse-text{font-size:2rem!important;line-height:1.45!important;color:#3f2a5e!important;margin:26px auto 14px!important}
+#pray-body .verse-ref{color:#8a6a1f!important;font-size:1rem!important}
+#pray-body .verse-more{text-align:center;margin-top:20px}
+#pray-body .verse-more summary{display:inline-flex!important;align-items:center;justify-content:center;padding:9px 24px;border-radius:999px;background:#7d5aa6;color:#fff;font-size:.95rem;min-height:0;cursor:pointer;list-style:none}
+#pray-body .verse-more summary::-webkit-details-marker{display:none}
+#pray-body .verse-full{text-align:left;max-width:640px;margin:18px auto 0;padding:18px 24px;border-radius:14px;background:#fffdf5;border:1px solid #e8d9ae;font-size:1rem;line-height:1.8;color:#3a3420}
+#pray-body .verse-link{margin-top:22px!important}#pray-body .verse-link a{color:#7d5aa6;font-size:.9rem}
+@media(max-width:640px){#pray-body .verse-card{padding:34px 18px 26px!important}#pray-body .verse-text{font-size:1.5rem!important}}
 /* Chronologie : flèches nettes */
 .rt-link{display:grid!important;grid-template-columns:62px 44px minmax(0,1fr)!important;height:30px!important;grid-template-rows:none!important}
 .rt-link .rt-ar{grid-column:2;justify-self:center;position:relative;width:2px;height:100%;background:#cfc7ad}
@@ -3082,7 +3097,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301051"></script>
+<script src="organisation.js?v=202611301053"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
