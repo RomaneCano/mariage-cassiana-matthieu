@@ -325,6 +325,9 @@ function gUndoRefresh() {
   const n = k === "seating" ? seatHist.undo.length : (gUndo.stacks[k] || []).length;
   const ttl = n ? "Annuler la dernière modification (Ctrl+Z) · " + n + " possible" + (n > 1 ? "s" : "") : "Rien à annuler pour l'instant";
   for (const b of [gUndo.top]) if (b && b.isConnected) { b.hidden = !visible; b.disabled = !n; b.title = ttl; }
+  let fab = document.getElementById("org-fab");
+  if (!fab) { fab = el("button", { type: "button", id: "org-fab", class: "org-fab", hidden: true, title: "Ajouter", "aria-label": "Ajouter", onclick: () => { if (orgState.fab) orgState.fab(); } }, uic("plus", 26)); document.body.append(fab); }
+  fab.hidden = !(visible && orgState.fab);
 }
 setInterval(gUndoRefresh, 700);
 async function gUndoRun() {
@@ -511,6 +514,11 @@ async function sendRoadmap(rm, steps, g, force) {
 const isUrl = v => typeof v === "string" && /^https?:\/\//i.test(v);
 const readInput = (f, inp) => f.t === "check" ? inp.checked : f.t === "number" ? (inp.value === "" ? null : Number(inp.value)) : (inp.value.trim() === "" ? null : inp.value.trim());
 
+/* Barre de répartition colorée (une part par couleur, avec légende au survol) */
+function visBar(parts) {
+  const tot = parts.reduce((a, [v]) => a + (Number(v) || 0), 0); if (!tot) return "";
+  return el("div", { class: "vbar", role: "img", "aria-label": parts.map(([v, , l]) => l + " " + v).join(", ") }, ...parts.filter(([v]) => v > 0).map(([v, c, l]) => el("i", { style: "flex:" + v + ";background:" + c, title: l + " : " + (Math.round(v * 100) / 100) })));
+}
 function orgSummary(key, rows, deco) {
   const box = el("div", { class: "org-sum" });
   const chip = (label, value, cls) => box.append(el("div", { class: "sum-chip " + (cls || "") }, el("b", { text: value }), el("span", { text: label })));
@@ -555,6 +563,9 @@ function orgSummary(key, rows, deco) {
   } else if (key === "timeline") {
     chip("étapes", String(rows.length), "c-all"); const nPl = rows.filter(r => r.game).length; if (rows.length) chip("jeux placés", String(nPl), "c-alg");
   }
+  if (key === "tasks") box.append(visBar([[rows.filter(r => statusOf(r) === "Terminé").length, "#3f7d3a", "Terminées"], [rows.filter(r => statusOf(r) === "En cours").length, "#3d6a97", "En cours"], [rows.filter(r => statusOf(r) === "En attente de retour").length, "#c58a1a", "En attente"], [rows.filter(r => statusOf(r) === "À faire").length, "#b8b4a0", "À faire"]]));
+  if (key === "budget") { const pdd = rows.reduce((a, r) => a + (Number(r.paid) || 0), 0) + (deco ? deco.paid : 0), est = rows.reduce((a, r) => a + (Number(r.estimated) || 0), 0) + (deco ? deco.total : 0); box.append(visBar([[Math.min(pdd, est), "#3f7d3a", "Payé"], [Math.max(0, est - pdd), "#d9a79e", "Reste à payer"]])); }
+  if (key === "deco") { const sp = rows.reduce((a, r) => a + decoSpent(r), 0), todo = rows.filter(r => !decoBought(r)).reduce((a, r) => a + decoPlanned(r), 0); box.append(visBar([[sp, "#3f7d3a", "Déjà payé"], [todo, "#c58a1a", "À acheter"]])); }
   return box;
 }
 
@@ -1500,8 +1511,8 @@ function guestsView(rows) {
     ev.preventDefault(); const p = aPre.value.trim(); if (!p) { aPre.focus(); return; }
     try { await orgStore.insert("org_guests", { prenom: p, nom: aNom.value.trim() || null, presence: "ATT", position: rows.reduce((m, r) => Math.max(m, r.position || 0), 0) + 1 }); renderOrg("guests"); } catch (e) { showToast(orgErr(e)); }
   });
+  orgState.fab = () => { addBox.hidden = !addBox.hidden; if (!addBox.hidden) aPre.focus(); };
   const tools = el("div", { class: "gl-tools" }, q, stat, fl, el("span", { class: "gl-sp" }),
-    el("button", { type: "button", class: "ibtn", title: "Ajouter un invité", "aria-label": "Ajouter un invité", text: "＋", onclick: () => { addBox.hidden = !addBox.hidden; if (!addBox.hidden) aPre.focus(); } }),
     el("button", { type: "button", class: "ibtn", title: (F.gsort || "list") === "az" ? "Revenir à l'ordre de ma liste" : "Trier de A à Z", "aria-label": "Changer l'ordre", text: (F.gsort || "list") === "az" ? "A→Z" : "↕", onclick: () => { F.gsort = (F.gsort || "list") === "az" ? "list" : "az"; renderOrg("guests"); } }),
     el("a", { class: "ibtn", href: SHEET_URL, target: "_blank", rel: "noopener noreferrer", title: "Ouvrir le Google Sheet", "aria-label": "Ouvrir le Google Sheet", text: "📄" }),
     el("button", { type: "button", class: "ibtn", title: "Synchroniser le Google Sheet (le site fait foi : présences, allergies, téléphones, adresses, âges ; rien n'est supprimé dans le tableur)", "aria-label": "Synchroniser le Google Sheet", text: "🔄", onclick: () => syncSheet(false) }), sheetSt);
@@ -1574,7 +1585,7 @@ function guestsView(rows) {
   const count = el("small", { class: "gl-count" }), empty = el("p", { class: "empty", hidden: true, text: "Aucun invité avec ces critères." });
   rows.forEach(r => list.append(itemFor(r)));
   q.addEventListener("input", apply);
-  paintFilters(); wrap.append(tools, addBox, count, list, empty); apply();
+  paintFilters(); wrap.append(tools, visBar([[cnt.OUI, G_COL.OUI, "Présents"], [cnt.ATT, G_COL.ATT, "En attente"], [cnt.NON, G_COL.NON, "Absents"]]), addBox, count, list, empty); apply();
   if (!rows.length) wrap.append(el("div", { class: "empty-ico" }, icon("Agneau couché", 44)), el("p", { class: "empty", text: "Aucun invité. Ajoutez le premier avec ＋." }));
   return wrap;
 }
@@ -1637,7 +1648,13 @@ function lineCfg(key, M, rows) {
   return { key, M, rows, titleKey: "title", skip: ["status"], group: monthOf, color: r => late(r) ? "#b3402f" : statusOf(r) === "Terminé" ? "#3f7d3a" : statusOf(r) === "En cours" ? "#3d6a97" : statusOf(r) === "En attente de retour" ? "#c58a1a" : "#8a8a7a",
     cls: r => "tk-" + (late(r) ? "late" : statusOf(r) === "Terminé" ? "done" : statusOf(r) === "En cours" ? "run" : statusOf(r) === "En attente de retour" ? "wait" : "todo"),
     patch: (r, p) => { const q = { ...p }; if ("done" in q) q.status = q.done ? "Terminé" : (statusOf(r) === "Terminé" ? "À faire" : statusOf(r)); if ("status" in q) q.done = q.status === "Terminé"; return q; },
-    lead: (r, upd) => { const cb = el("input", { type: "checkbox", "aria-label": "Fait" }); cb.checked = statusOf(r) === "Terminé"; cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", () => upd(r, { done: cb.checked })); return el("span", { class: "ln-check" }, cb); },
+    lead: (r, upd) => {
+      const cb = el("input", { type: "checkbox", "aria-label": "Fait" }); cb.checked = statusOf(r) === "Terminé"; cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", () => upd(r, { done: cb.checked }));
+      const d = r.due ? new Date(r.due + "T12:00:00") : null, n = r.due ? daysBetween(todayISO(), r.due) : null, done = statusOf(r) === "Terminé";
+      const tone = done ? "done" : !d ? "none" : n < 0 ? "late" : n <= 14 ? "soon" : "far";
+      const tile = el("span", { class: "tk-tile " + tone, title: d ? frDate(r.due) : "Sans échéance" }, d ? el("small", { text: d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "") }) : el("small", { text: "date" }), el("b", { text: d ? String(d.getDate()) : "—" }), d && d.getFullYear() !== new Date().getFullYear() ? el("em", { text: String(d.getFullYear()).slice(2) }) : "");
+      return el("span", { class: "ln-check" }, cb, tile);
+    },
     title: r => el("b", { class: "ln-title" + (statusOf(r) === "Terminé" ? " done" : ""), text: r.title || "—" }),
     badges: r => [r.cat ? el("span", { class: "gl-b catb", style: "--c2:" + catCol(r.cat), text: r.cat }) : "", r.due ? el("span", { class: "gl-b" + (late(r) ? " ln-late" : "") }, uic("calendrier", 14), " " + frDate(r.due) + (statusOf(r) === "Terminé" ? "" : " · " + rel(r))) : "", r.who && r.who !== "Les deux" ? el("span", { class: "gl-b", text: r.who }) : ""],
     pill: r => ({ text: late(r) ? "En retard" : statusOf(r), color: late(r) ? "#b3402f" : null }),
@@ -1678,13 +1695,21 @@ function sheetTabs(items, cur, set) {
   return el("div", { class: "plan-wrap" }, el("div", { class: "plan-tabs", role: "tablist" }, ...items.map(([k, l]) => el("button", { type: "button", role: "tab", class: "plan-tab" + (cur === k ? " on" : ""), "aria-selected": String(cur === k), text: l, onclick: () => { set(k); renderOrg(orgState.key); } }))));
 }
 const gamesTabs = () => sheetTabs([["prog", "Programme retenu"], ["all", "Gestion des jeux"]], orgState.gamesView || "prog", v => { orgState.gamesView = v; });
+/* teinte de la ligne selon l'état (déco, jeux, prestataires) */
+const cardTone = (key, r) => {
+  if (key === "deco") return r.sold ? "dc-sold" : r.for_sale ? "dc-sale" : decoBought(r) ? "dc-done" : "dc-todo";
+  if (key === "games") return r.chosen ? (r.ready ? "gm-ready" : "gm-chosen") : "gm-idea";
+  if (key === "vendors") return RETAINED.includes(r.status) ? "vd-ok" : r.status === "Refusé (NON)" ? "vd-no" : /attente|donner/i.test(r.status || "") ? "vd-wait" : "vd-none";
+  return "";
+};
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "lien"; } };
 async function renderOrgInner(key) {
   if (key === "trip") key = orgState.tripView || "trip_chrono";   // l'onglet « Voyage de noces » a ses propres sous-onglets
   if (key.startsWith("trip_")) orgState.tripView = key;
   const tok = ++orgTok;
   orgState.key = key;
   document.querySelectorAll("[data-org]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.org === (key.startsWith("trip_") ? "trip" : key))));
-  syncSide();
+  syncSide(); orgState.fab = null;
   const host = $("#org-body");
   let cleared = false; const clearHost = () => { if (!cleared) { cleared = true; host.dataset.key = key; host.style.setProperty("--ac", TAB_COL[key.startsWith("trip_") ? "trip" : key] || "#4f5020"); host.replaceChildren(); } };   // l'ancien contenu reste affiché jusqu'à ce que le nouveau soit prêt : plus de page blanche entre deux rafraîchissements
   if (key === "notes") { clearHost(); return renderNotes(host, () => tok === orgTok); }
@@ -1885,6 +1910,7 @@ async function renderOrgInner(key) {
   });
   const addBox = el("details", { class: "org-addbox" }, el("summary", { title: "Ajouter" + (key === "seating" ? " une table" : ""), "aria-label": "Ajouter" }, withIc("plus", "", 18)), form);
   host.append(addBox);
+  orgState.fab = () => { addBox.open = !addBox.open; if (addBox.open) { const f = addBox.querySelector("input,textarea,select"); if (f) setTimeout(() => f.focus({ preventScroll: true }), 50); } };
   if (key === "seating") { const spw = host.querySelector(".seat-plan-wrap"); if (spw) spw.before(addBox); }   // le formulaire d'ajout passe au-dessus du plan
 
   // tableau modifiable
@@ -1925,7 +1951,8 @@ async function renderOrgInner(key) {
         const cb = el("input", { type: "checkbox", "aria-label": "Payé", title: done ? "Payé : décocher pour remettre dans les achats à faire" : "Cocher quand c'est payé (reprend prix à l'unité × nombre)" }); cb.checked = done;
         cb.addEventListener("click", e => e.stopPropagation());
         cb.addEventListener("change", async () => { try { const patch = decoPatch(r, "bought", cb.checked); await orgStore.update(M.table, r.id, patch); Object.assign(r, patch); renderOrg(key); } catch (e) { cb.checked = !cb.checked; showToast(orgErr(e)); } });
-        return [el("span", { class: "af-t" + (done ? " done" : "") }, cb, decoThumb(r), el("b", { text: r.name })), sm, el("span", { class: "num", text: done ? eur2(real) : (r.qty || 0) + " × " + eur2(r.unit || 0) + " = " + eur2(tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "wait" : done ? "ok" : ""), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : done ? "Payé" : "À acheter" })];
+        const chips = el("span", { class: "dc-chips" }, el("span", { class: "gl-b dc-q", title: "Nombre d'articles", text: "× " + (r.qty || 0) }), r.unit ? el("span", { class: "gl-b dc-u", title: "Prix à l'unité", text: eur2(r.unit) + " / u" }) : "", isUrl(r.link) ? el("a", { class: "gl-b dc-l", href: r.link, target: "_blank", rel: "noopener noreferrer", title: r.link, onclick: e => e.stopPropagation() }, uic("lien", 13), " " + hostOf(r.link)) : "");
+        return [el("span", { class: "af-t" + (done ? " done" : "") }, cb, decoThumb(r), el("b", { text: r.name })), chips, el("span", { class: "num dc-tot" + (done ? " paid" : ""), text: eur2(done ? real : tot) }), el("span", { class: "st-badge " + (r.sold ? "ok" : r.for_sale ? "sale" : done ? "ok" : "todo"), text: r.sold ? "Vendu" + (r.sold_price ? " " + eur2(r.sold_price) : "") : r.for_sale ? "À revendre" : done ? "Payé" : "À acheter" })];
       }
       if (key === "budget") { const est = Number(r.estimated) || 0, pd = Number(r.paid) || 0, left = est - pd; return [el("span", { class: "bd-name" }, el("b", { text: r.item }), Number(r.family) > 0 ? el("small", { class: "gl-b", title: "Pris en charge par la famille" }, uic("famille", 14), " " + eur(r.family)) : ""), el("span", { class: "num", text: est ? eur(est) : "—" }), el("span", { class: "num pay " + payCls(est, pd), text: pd ? eur(pd) : "—" }), el("span", { class: "num bd-left" + (left > 0.5 ? " due" : left < -0.5 ? " over" : " ok"), text: est || pd ? (Math.abs(left) < 0.5 ? "✓" : eur(left)) : "" })]; }
       const g = guestsOf(r).length; return [el("b", { text: r.name }), el("span", { class: "sm", text: r.shape || "Ronde" }), el("span", { class: "num", text: g + " / " + (r.capacity || "?") }), el("span", { class: "sm", text: "" })];
@@ -1934,8 +1961,8 @@ async function renderOrgInner(key) {
       if (key === "trip_days" && (r.date || "") !== lastCat) { lastCat = r.date || ""; list.append(el("h3", { class: "org-grp", text: r.date ? new Date(r.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Sans date" })); }
       if (key === "after" && afterPhase(r) !== lastCat) { lastCat = afterPhase(r); list.append(afterPhaseHead(lastCat, rows)); }
       if (key === "budget") { const tgt = bdState(r) === "paid" ? hist : list, k = tgt === hist ? "h" : "l"; if (lastBd[k] !== r.cat) { lastBd[k] = r.cat; const inCat = rows.filter(x => x.cat === r.cat && (bdState(x) === "paid") === (tgt === hist)), sub = inCat.reduce((a, x) => a + (Number(x.estimated) || 0), 0), pdc = inCat.reduce((a, x) => a + (Number(x.paid) || 0), 0); tgt.append(el("div", { class: "org-grp bd-grp", style: "--c2:" + catCol(r.cat) }, el("span", { text: r.cat || "Sans poste" }), el("span", { class: "num", text: eur(sub) }), el("span", { class: "num", text: pdc ? eur(pdc) : "" }), el("span", { class: "num", text: "" }))); } }
-      if (key === "vendors" && r.role !== lastCat) { lastCat = r.role; list.append(el("h3", { class: "org-grp", text: (r.role || "Autre") + " · " + rows.filter(x => x.role === r.role).length })); }
-      const card = el("details", { class: "card org-card" + (key === "budget" ? " bd-" + bdState(r) : ""), "data-rid": r.id });
+      if (key === "vendors" && r.role !== lastCat) { lastCat = r.role; list.append(el("h3", { class: "org-grp", style: "color:" + catCol(r.role || "Autre") + ";border-color:" + catCol(r.role || "Autre"), text: (r.role || "Autre") + " · " + rows.filter(x => x.role === r.role).length })); }
+      const card = el("details", { class: "card org-card" + (key === "budget" ? " bd-" + bdState(r) : "") + " " + cardTone(key, r), style: key === "games" ? "--c2:" + catCol(r.moment || "x") : key === "vendors" ? "--c2:" + catCol(r.role || "Autre") : "", "data-rid": r.id });
       if (orgOpen.has(r.id)) card.open = true;
       card.addEventListener("toggle", () => { if (card.open) orgOpen.add(r.id); else orgOpen.delete(r.id); });
       const head = el("summary", { class: "org-sum-row" }); const fill = () => head.replaceChildren(...sumFor(r)); fill();
@@ -2064,8 +2091,7 @@ async function renderNotes(host, current) {
     if (jState.tab === "commun") journalSpace(body, "commun", alive); else journalSpace(body, jState.tab, alive);
   };
   const days = Math.max(0, daysBetween(todayISO(), WEDDING_ISO));
-  host.append(titled("h3", "cat", "Rameau d'olivier", "Journal de mariage", 28),
-    el("p", { class: "hint j-intro", text: jUnlocked() ? "Le grand jour est arrivé : les deux espaces sont ouverts, vous pouvez lire tout le journal." : "Chacun écrit dans son espace, protégé par son propre code. Tout sera révélé le 9 octobre 2027 (dans " + days + " jour" + (days > 1 ? "s" : "") + "). Les notes communes, sans code, sont à vous deux." }), tabs, body);
+  host.append(tabs, body);
   draw();
 }
 
@@ -2118,7 +2144,7 @@ async function journalSpace(host, author, alive) {
   form.addEventListener("submit", async e => { e.preventDefault(); if (!bIn.value.trim()) return showToast(J_ERR.vide);
     goBtn.disabled = true;
     try { const r = await jRpc("journal_save", { p_author: author, p_code: code(), p_id: editing ? editing.id : null, p_date: dIn.value || todayISO(), p_kind: kIn.value, p_title: tIn.value, p_body: bIn.value, p_done: editing ? !!editing.done : false });
-      if (!r.ok) { showToast(J_ERR[r.error] || "Non enregistré."); goBtn.disabled = false; return; } showToast(editing ? "Entrée modifiée." : "Entrée ajoutée au journal."); journalSpace(host, author, alive);
+      if (!r.ok) { showToast(J_ERR[r.error] || "Non enregistré."); goBtn.disabled = false; return; } showToast(editing ? "Page modifiée." : "Page ajoutée au journal."); jState.page = editing ? editing.id : "last"; jState.compose = false; journalSpace(host, author, alive);
     } catch (err) { showToast(orgErr(err)); goBtn.disabled = false; } });
   // liste
   const list = el("div", { class: "j-list" });
@@ -2154,7 +2180,39 @@ async function journalSpace(host, author, alive) {
           try { const r = await jRpc("journal_save", { p_author: "commun", p_code: null, p_id: null, p_date: todayISO(), p_kind: "Mémo", p_title: "Anciennes notes", p_body: old, p_done: false }); if (!r.ok) throw { message: J_ERR[r.error] || "refusé" }; await store.setSetting("org_notes_imported", "1"); showToast("Anciennes notes ajoutées au journal."); journalSpace(host, author, alive); } catch (err) { showToast(orgErr(err)); e.target.disabled = false; } } }))));
     } catch {}
   }
-  host.append(top, cc, legacy, form, entries.length ? pills : "", list);
+  // ---- le journal présenté comme un livre ouvert : sommaire à gauche, page écrite à droite
+  const book = el("div", { class: "jbook" });
+  const pageOf = () => { const all = bookList(); if (!all.length) return -1; if (jState.page === "last" || jState.page == null) return all.length - 1; const i = all.findIndex(e => e.id === jState.page); return i < 0 ? all.length - 1 : i; };
+  const bookList = () => entries.filter(e => !jState.filter || e.kind === jState.filter).sort((a, b) => (a.entry_date === b.entry_date ? String(a.created_at).localeCompare(String(b.created_at)) : String(a.entry_date).localeCompare(String(b.entry_date))));
+  const longDate = d => { const t = new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const drawBook = dir => {
+    const all = bookList(), i = pageOf(), cur = i >= 0 ? all[i] : null, composing = !!jState.compose || !all.length;
+    const left = el("div", { class: "jb-page jb-left" }, el("div", { class: "jb-top" }, el("h4", { text: "Sommaire" }),
+      el("button", { type: "button", class: "ibtn", title: "Écrire une nouvelle page", "aria-label": "Nouvelle page", onclick: () => { reset(); jState.compose = true; drawBook(); } }, uic("plus", 18))));
+    const kinds = JOURNAL.kinds.filter(k => entries.some(e => e.kind === k));
+    if (kinds.length > 1) left.append(el("div", { class: "jb-kinds" }, ...[["", "Tout"], ...kinds.map(k => [k, k])].map(([k, l]) => el("button", { type: "button", class: "jb-k" + ((jState.filter || "") === k ? " on" : ""), style: "--c:" + (JKIND_COL[k] || "#6d6a58"), text: l, onclick: () => { jState.filter = k; jState.page = "last"; jState.compose = false; drawBook(); } }))));
+    const toc = el("ol", { class: "jb-toc" });
+    all.forEach((en, n) => toc.append(el("li", { class: n === i && !composing ? "on" : "", style: "--c:" + (JKIND_COL[en.kind] || "#8d8d80") },
+      el("button", { type: "button", onclick: () => { jState.page = en.id; jState.compose = false; drawBook(n > i ? "next" : "prev"); } }, el("span", { class: "jb-n", text: String(n + 1) }), el("span", { class: "jb-d", text: new Date(en.entry_date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }), el("span", { class: "jb-t" }, en.title || en.body.slice(0, 40)), en.kind === "À faire" ? el("span", { class: "jb-chk", text: en.done ? "fait" : "" }) : ""))));
+    left.append(all.length ? toc : el("p", { class: "jb-empty", text: "Aucune page pour l'instant." }));
+    const right = el("div", { class: "jb-page jb-right" + (dir ? " flip-" + dir : "") });
+    if (composing) {
+      right.append(el("div", { class: "jb-top" }, el("h4", { text: editing ? "Modifier cette page" : "Nouvelle page" }), all.length ? el("button", { type: "button", class: "ibtn", title: "Fermer sans enregistrer", "aria-label": "Fermer", onclick: () => { reset(); jState.compose = false; drawBook(); } }, uic("fermer", 18)) : ""), form);
+      cancelBtn.hidden = true;
+    } else if (cur) {
+      const en = cur, done = en.kind === "À faire" && en.done;
+      const cb = en.kind === "À faire" ? el("input", { type: "checkbox", class: "j-cb", "aria-label": "Fait", checked: !!en.done, onchange: async e => { try { await save(en, { p_done: e.target.checked }); en.done = e.target.checked; drawBook(); } catch (er) { showToast(orgErr(er)); e.target.checked = !!en.done; } } }) : "";
+      right.append(el("div", { class: "jb-top" }, el("span", { class: "jb-kind", style: "--c:" + (JKIND_COL[en.kind] || "#8d8d80"), text: en.kind }), el("span", { class: "jb-pg", text: "page " + (i + 1) + " / " + all.length }),
+          el("button", { type: "button", class: "ibtn sm", title: "Modifier cette page", "aria-label": "Modifier", onclick: () => { editing = en; dIn.value = en.entry_date; kIn.value = en.kind; tIn.value = en.title || ""; bIn.value = en.body; goBtn.textContent = "Enregistrer la page"; jState.compose = true; drawBook(); } }, uic("crayon", 15)),
+          el("button", { type: "button", class: "ibtn sm", title: "Supprimer cette page", "aria-label": "Supprimer", onclick: async () => { if (!window.confirm("Supprimer cette page ? Cette action est définitive.")) return; try { const r = await jRpc("journal_delete", { p_author: author, p_code: code(), p_id: en.id }); if (!r.ok) { showToast(J_ERR[r.error] || "Non supprimée."); return; } jState.page = "last"; journalSpace(host, author, alive); } catch (er) { showToast(orgErr(er)); } } }, uic("corbeille", 15))),
+        el("h3", { class: "jb-date", text: longDate(en.entry_date) }), en.title ? el("h4", { class: "jb-title" + (done ? " done" : ""), text: en.title }) : "", cb ? el("div", { class: "jb-cbrow" }, cb, el("span", { text: done ? "Fait" : "À faire" })) : "",
+        el("p", { class: "jb-body", text: en.body }), el("small", { class: "jb-foot", text: "écrit le " + new Date(en.created_at).toLocaleDateString("fr-FR") + " à " + new Date(en.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) }),
+        el("div", { class: "jb-nav" }, el("button", { type: "button", class: "ibtn", disabled: i <= 0, title: "Page précédente", "aria-label": "Page précédente", onclick: () => { jState.page = all[i - 1].id; drawBook("prev"); } }, el("span", { class: "rot-l" }, uic("haut", 18))), el("button", { type: "button", class: "ibtn", disabled: i >= all.length - 1, title: "Page suivante", "aria-label": "Page suivante", onclick: () => { jState.page = all[i + 1].id; drawBook("next"); } }, el("span", { class: "rot-r" }, uic("haut", 18)))));
+    }
+    book.replaceChildren(left, el("div", { class: "jb-spine" }), right);
+  };
+  drawBook();
+  host.append(top, cc, legacy, book);
 }
 
 /* ---------------------------------------------------------------------------
