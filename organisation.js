@@ -1816,7 +1816,7 @@ async function renderOrgInner(key) {
     const delBtn = el("button", { type: "button", class: "ibtn sel-toggle", text: "☑", title: "Sélectionner plusieurs lignes à supprimer", "aria-label": "Sélectionner pour supprimer" });
     const rowsEls = () => [...host.querySelectorAll("[data-rid]")];
     const picked = () => rowsEls().filter(x => !x.hidden && x.querySelector(".sel-box:checked")).map(x => x.dataset.rid);
-    const refresh = () => { if (!selBar) return; const n = picked().length; selBar.go.disabled = !n; selBar.go.textContent = "Supprimer la sélection (" + n + ")"; };
+    const refresh = () => { if (!selBar) return; const n = picked().length; selBar.go.disabled = !n; selBar.go.title = n ? "Supprimer la sélection (" + n + ")" : "Supprimer la sélection"; const c = selBar.go.querySelector(".sel-n"); if (c) c.textContent = String(n); };
     const stop = () => { selMode = false; delBtn.classList.remove("solid"); delBtn.setAttribute("aria-pressed", "false"); delBtn.textContent = "☑"; host.classList.remove("sel-mode"); host.querySelectorAll(".sel-box,.sel-td,.sel-th").forEach(x => x.remove()); if (selBar) { selBar.box.remove(); selBar = null; } };
     delBtn.addEventListener("click", () => {
       if (selMode) return stop();
@@ -1827,15 +1827,15 @@ async function renderOrgInner(key) {
         cb.addEventListener("click", e => e.stopPropagation()); cb.addEventListener("change", refresh);
         if (x.tagName === "TR") x.prepend(el("td", { class: "sel-td" }, cb)); else { const sm = x.querySelector("summary") || x.querySelector(".gl-head"); if (sm) sm.prepend(cb); }
       });
-      const go = el("button", { type: "button", class: "btn small danger", disabled: true, onclick: async () => {
+      const go = el("button", { type: "button", class: "ibtn danger", disabled: true, "aria-label": "Supprimer la sélection", onclick: async () => {
         const ids = picked(); if (!ids.length) return;
         if (!window.confirm("Supprimer " + ids.length + " ligne" + (ids.length > 1 ? "s" : "") + " ? Cette action est définitive.")) return;
         go.disabled = true;
         try { for (const id of ids) { await orgStore.remove(M.table, id); orgOpen.delete(id); } showToast(ids.length + " ligne" + (ids.length > 1 ? "s supprimées" : " supprimée") + "."); renderOrg(key); }
         catch (e) { showToast(orgErr(e)); renderOrg(key); }
-      } });
-      const all = el("button", { type: "button", class: "btn small", text: "Tout sélectionner", onclick: () => { const els = rowsEls().filter(x => !x.hidden); const every = els.every(x => x.querySelector(".sel-box")?.checked); els.forEach(x => { const c = x.querySelector(".sel-box"); if (c) c.checked = !every; }); refresh(); } });
-      selBar = { go, box: el("div", { class: "sel-bar" }, go, all, el("button", { type: "button", class: "btn small", text: "Annuler", onclick: stop })) };
+      } }, uic("corbeille", 18), el("small", { class: "sel-n", text: "0" }));
+      const all = el("button", { type: "button", class: "ibtn", title: "Tout sélectionner / tout décocher", "aria-label": "Tout sélectionner", onclick: () => { const els = rowsEls().filter(x => !x.hidden); const every = els.every(x => x.querySelector(".sel-box")?.checked); els.forEach(x => { const c = x.querySelector(".sel-box"); if (c) c.checked = !every; }); refresh(); } }, uic("selection", 18));
+      selBar = { go, box: el("div", { class: "sel-bar" }, go, all, el("button", { type: "button", class: "ibtn", title: "Annuler la sélection", "aria-label": "Annuler la sélection", onclick: stop }, uic("fermer", 18))) };
       bar.after(selBar.box); refresh();
     });
     bar.append(delBtn);
@@ -1865,7 +1865,7 @@ async function renderOrgInner(key) {
     if (key === "guests") row.position = rows.reduce((m, r) => Math.max(m, r.position || 0), 0) + 1;
     try { await orgStore.insert(M.table, row); renderOrg(key); } catch (e) { showMsg(msg, orgErr(e), "err"); }
   });
-  const addBox = el("details", { class: "org-addbox" }, el("summary", { title: "Ajouter" + (key === "seating" ? " une table" : ""), "aria-label": "Ajouter" }, withIc("plus", key === "seating" ? "" : "Ajouter", 16)), form);
+  const addBox = el("details", { class: "org-addbox" }, el("summary", { title: "Ajouter" + (key === "seating" ? " une table" : ""), "aria-label": "Ajouter" }, withIc("plus", "", 18)), form);
   host.append(addBox);
   if (key === "seating") { const spw = host.querySelector(".seat-plan-wrap"); if (spw) spw.before(addBox); }   // le formulaire d'ajout passe au-dessus du plan
 
@@ -2348,6 +2348,8 @@ Object.assign(ICONS, {
   "ui-deplacer": '<path d="M32 8v48M8 32h48" class="ln"/><path d="M25 15l7-7 7 7M25 49l7 7 7-7M15 25l-7 7 7 7M49 25l7 7-7 7" class="ln"/>',
   "ui-grille": '<rect x="10" y="10" width="19" height="19" rx="3" class="ln"/><rect x="35" y="10" width="19" height="19" rx="3" class="ln"/><rect x="10" y="35" width="19" height="19" rx="3" class="ln"/><rect x="35" y="35" width="19" height="19" rx="3" class="ln"/>',
   "ui-cible": '<circle cx="32" cy="32" r="14" class="ln"/><path d="M32 8v12M32 44v12M8 32h12M44 32h12" class="ln"/><circle cx="32" cy="32" r="2.4" class="dot"/>',
+  "ui-fermer": '<path d="M17 17l30 30M47 17L17 47" class="ln"/>',
+  "ui-idee": '<path d="M23 40c-6-4-9-9-9-15a18 18 0 0 1 36 0c0 6-3 11-9 15v6H23z" class="ln"/><path d="M26 53h12M29 59h6" class="ln"/>',
   "ui-cadenas": '<rect x="14" y="28" width="36" height="26" rx="5" class="ln"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" class="ln"/>',
 });
 const uic = (name, size) => { const s = el("span", { class: "ico", "aria-hidden": "true" }); s.innerHTML = '<svg viewBox="0 0 64 64" width="' + (size || 18) + '" height="' + (size || 18) + '" aria-hidden="true">' + ICONS["ui-" + name] + "</svg>"; return s; };
@@ -2360,6 +2362,10 @@ function decorateIcons(root) {
     if (b.querySelector(":scope > .ico")) return;
     const g = GLYPH_ICON[b.textContent.trim()]; if (!g) return;
     b.replaceChildren(uic(g, b.classList.contains("sm") ? 15 : 18));
+  });
+  (root || document).querySelectorAll("button.btn.small").forEach(b => {   // « Proposer … » : bouton-icône (le texte reste en infobulle)
+    const t = b.textContent.trim(); if (!/^Proposer /.test(t) || b.querySelector(":scope > .ico")) return;
+    b.className = "ibtn"; b.title = t; b.setAttribute("aria-label", t); b.replaceChildren(uic("idee", 18));
   });
 }
 new MutationObserver(() => { clearTimeout(window.__dicT); window.__dicT = setTimeout(() => decorateIcons(), 0); }).observe(document.documentElement, { childList: true, subtree: true });

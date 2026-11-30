@@ -822,6 +822,13 @@ details.org-card>summary.org-sum-row{padding:5px 10px 5px 26px;min-height:0;font
 /* Budget : lignes colorées selon le règlement */
 .org-card.bd-paid{background:#dcebd6!important;border-left:6px solid #3f7d3a}.org-card.bd-part{background:#f6e8c4!important;border-left:6px solid #c58a1a}.org-card.bd-none{border-left:6px solid #b3402f}
 .org-card.bd-paid>summary:hover{background:#d0e3c9}.org-card.bd-part>summary:hover{background:#f1ddaa}
+/* Sélection multiple : barre en icônes, case à cocher hors des colonnes */
+.sel-bar{display:flex;gap:6px;align-items:center;margin:0 0 6px;padding:3px 8px;border-radius:999px;background:var(--paper-2);width:fit-content}
+.sel-bar .ibtn.danger{width:auto;min-width:32px;padding:0 10px;gap:6px;display:inline-flex;align-items:center;color:#b3402f;border-color:#d9a79e}.sel-bar .ibtn.danger:disabled{opacity:.35}
+.sel-n{font-size:.8rem;font-weight:700}
+.sel-mode details.org-card>summary.org-sum-row{padding-left:58px!important}
+.sel-mode .org-sum-row .sel-box{position:absolute;left:28px;top:50%;transform:translateY(-50%);width:18px;height:18px;margin:0}
+.sel-mode .gl-head .sel-box{width:18px;height:18px;flex:none;margin:0}
 /* Plans de tables : onglets façon feuilles Excel */
 .plan-wrap{display:grid;gap:8px;margin:4px 0 10px}.plan-tabs{display:flex;gap:2px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--olive)}
 .plan-tab{min-height:0;padding:6px 16px;font-size:.88rem;border:1px solid var(--olive-soft);border-bottom:0;border-radius:10px 10px 0 0;background:var(--paper-2);color:var(--olive);cursor:pointer;opacity:.85}
@@ -2625,7 +2632,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611300813"></script>
+<script src="organisation.js?v=202611300814"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
