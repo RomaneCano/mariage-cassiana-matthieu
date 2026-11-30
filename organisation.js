@@ -2356,20 +2356,20 @@ async function renderPhotoAdmin() {
   host.append(
     el("div", { class: "card pub-card" + (isPub ? " on" : "") },
       el("div", {}, el("h3", { text: isPub ? "La galerie est visible sur le site" : "La galerie n'est pas encore publiée" }),
-        el("p", { class: "hint", text: isPub ? "Les invités voient l'onglet « Photos ». Les onglets Logement, S'y rendre, Dress code et Chants sont masqués, puisque le mariage est passé." : "Déposez vos photos ci-dessous, puis publiez la galerie quand vous êtes prêts. L'onglet « Photos » apparaîtra pour tout le monde." })),
-      el("button", { class: "btn " + (isPub ? "" : "solid"), type: "button", text: isPub ? "Retirer la galerie du site" : "Publier la galerie sur le site", onclick: async () => {
+        el("p", { class: "hint", text: isPub ? "Visible par les invités (onglet « Photos »)." : "Déposez vos photos, puis publiez quand vous êtes prêts." })),
+      el("button", { class: "btn " + (isPub ? "" : "solid"), type: "button", text: isPub ? "Retirer du site" : "Publier la galerie", onclick: async () => {
         try { await store.setSetting("photos_public", isPub ? "0" : "1"); showToast(isPub ? "Galerie retirée du site" : "Galerie publiée"); renderPhotoAdmin(); applyPostWedding(); } catch (e) { showToast(orgErr(e)); } } })));
   let curLink = ""; try { curLink = await store.getSetting("photos_link"); } catch {}
-  const lin = el("input", { type: "url", placeholder: "https://photos.app.goo.gl/… (Google Photos, Drive, Dropbox…)", "aria-label": "Lien de l'album photo", style: "min-width:0;flex:1 1 260px" }); lin.value = curLink || "";
+  const lin = el("input", { type: "url", placeholder: "https://photos.app.goo.gl/… (Google Photos, Drive, Dropbox…)", "aria-label": "Lien de l'album photo", style: "min-width:0;flex:1 1 220px;max-width:420px" }); lin.value = curLink || "";
   const linMsg = el("p", { class: "hint", role: "status" });
-  const linSave = el("button", { class: "btn small solid", type: "button", text: "Enregistrer le lien", onclick: async () => {
+  const linSave = el("button", { class: "ibtn", type: "button", title: "Enregistrer le lien", "aria-label": "Enregistrer le lien", onclick: async () => {
     const raw = lin.value.trim(), u = raw ? cleanUrl(raw) : "";
     if (u === false) { linMsg.textContent = "Ce lien n'est pas valide : collez l'adresse complète de l'album."; return; }
     try { await store.setSetting("photos_link", u || ""); lin.value = u || ""; linMsg.textContent = u ? "✓ Lien enregistré : les invités verront un bouton dans l'onglet Photos." : "✓ Lien retiré."; applyPostWedding(); } catch (e) { linMsg.textContent = "Attention : " + orgErr(e); }
-  } });
-  host.append(el("div", { class: "card", style: "margin-bottom:14px;padding:12px 14px" }, el("div", { class: "h-row" }, el("h3", { text: "Lien de l'album photo", style: "margin:0" }), infoTip("Collez le lien partagé d'un album (Google Photos, Drive…). Les invités l'ouvrent depuis l'onglet Photos pour voir toutes les photos et y ajouter les leurs. Il s'affiche dès que la galerie est publiée.")),
-    el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" }, lin, linSave), linMsg));
-  const drop = el("label", { class: "drop", for: "photo-input" }, el("b", { text: "Ajouter des photos" }), el("span", { text: "Cliquez ou glissez vos photos ici. Plusieurs à la fois. Elles sont allégées automatiquement." }));
+  } }, uic("valider", 18));
+  host.append(el("div", { class: "card ph-link", style: "margin-bottom:10px;padding:8px 12px" }, el("div", { class: "h-row" }, el("h3", { text: "Lien de l'album", style: "margin:0;font-size:.95rem" }), infoTip("Collez le lien partagé d'un album (Google Photos, Drive…). Les invités l'ouvrent depuis l'onglet Photos pour voir toutes les photos et y ajouter les leurs. Il s'affiche dès que la galerie est publiée.")),
+    el("div", { style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, lin, linSave), linMsg));
+  const drop = el("label", { class: "drop", for: "photo-input" }, el("b", { text: "Ajouter des photos" }), el("span", { text: "Cliquez ou glissez-les ici (plusieurs à la fois)" }));
   const input = el("input", { id: "photo-input", type: "file", accept: "image/*", multiple: true, hidden: true });
   const status = el("p", { class: "hint", role: "status" });
   const go = async files => {
