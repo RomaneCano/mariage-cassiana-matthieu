@@ -1294,6 +1294,12 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 .cv-modal .cv-take .cv-ok input{width:auto;min-height:0;height:auto;margin-top:3px}
 .cv-modal .cv-take .btn{min-height:48px;font-size:1rem}
 .cv-x{position:absolute;top:8px;right:12px;border:0;background:transparent;font-size:1.9rem;line-height:1;color:var(--olive);cursor:pointer;padding:4px 8px}
+.cv-modal .cv-notify{display:grid;gap:12px;background:transparent;border:0;padding:0;text-align:center}
+.cv-modal .cv-notify .cv-actions{display:grid;gap:10px}
+.cv-modal .cv-notify .btn{width:100%;min-height:50px;font-size:1rem;text-align:center}
+.cv-step{margin:0;font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#a8873a}
+.cv-modal .cv-notify-t{font-size:1.02rem;line-height:1.5;margin:0}
+.cv-warn{margin:0;padding:10px 12px;border-radius:10px;background:#fbf3dd;border:1px solid #e6d29a;font-size:.88rem;line-height:1.45}
 /* Chronologie : flèches nettes */
 .rt-link{display:grid!important;grid-template-columns:84px 44px minmax(0,1fr)!important;height:30px!important;grid-template-rows:none!important}
 .rt-link .rt-ar{grid-column:2;justify-self:center;position:relative;width:2px;height:100%;background:#cfc7ad}
@@ -3208,6 +3214,6 @@ window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.ad
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
 <script src="organisation.js?v=202612031104"></script>
-<script src="covoiturage.js?v=202612031251"></script>
+<script src="covoiturage.js?v=202612031253"></script>
 </body>
 </html>

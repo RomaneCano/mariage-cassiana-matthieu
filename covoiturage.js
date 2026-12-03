@@ -97,6 +97,7 @@
         el("label", {}, el("span", { text: "Votre numéro de téléphone" }), el("input", { name: "contact", type: "tel", inputmode: "tel", maxlength: "30", placeholder: "06 12 34 56 78", autocomplete: "tel", required: true })),
         Number(r.places) > 1 ? el("label", {}, el("span", { text: "Nombre de places à réserver" }), el("select", { name: "nb" }, ...Array.from({ length: Math.min(8, Number(r.places)) }, (_, i) => el("option", { value: String(i + 1), text: i === 0 ? "1 place (moi seul)" : (i + 1) + " places (moi + " + i + " autre" + (i > 1 ? "s" : "") + ")" })))) : "",
         el("label", { class: "cv-ok" }, el("input", { type: "checkbox", name: "ok" }), el("span", { text: "J'accepte que ces informations soient transmises à " + r.prenom + "." })),
+        el("p", { class: "cv-warn", text: "Après avoir confirmé, vous devrez prévenir " + r.prenom + " par SMS ou par appel : le conducteur n'est pas averti automatiquement." }),
         el("p", { class: "msg", hidden: true }),
         el("button", { class: "btn small solid", type: "submit", text: "Confirmer ma réservation" }));
       f.addEventListener("submit", async e => {
@@ -109,9 +110,9 @@
           await api.take(r.id, pr, co, nb); toast(nb > 1 ? nb + " places réservées." : "Place réservée.");
           // prévenir le conducteur : message déjà écrit, à envoyer d'un geste depuis son propre téléphone
           const txt = "Bonjour " + r.prenom + ", c'est " + pr + ". Je viens de réserver " + (nb > 1 ? nb + " places" : "une place") + " dans votre voiture pour le mariage de Cassiana et Matthieu (" + (r.lieu || "").replace(/ → /g, " vers ") + "). Voici mon contact : " + co + ". À bientôt !";
-          const ct0 = String(r.contact || ""), ok = el("div", { class: "cv-notify" }, el("p", { class: "cv-notify-t", text: "C'est réservé. Pour que " + r.prenom + " soit sûr(e) de le savoir, envoyez-lui un petit message :" }));
+          const ct0 = String(r.contact || ""), ok = el("div", { class: "cv-notify" }, el("p", { class: "cv-step", text: "Dernière étape" }), el("p", { class: "cv-notify-t" }, el("b", { text: "Prévenez " + r.prenom + " maintenant." }), " Le conducteur n'est pas averti automatiquement : sans votre SMS ou votre appel, votre réservation passera inaperçue."));
           const row = el("div", { class: "cv-actions" });
-          if (isPhone(ct0)) { row.append(el("a", { class: "btn small solid", href: "sms:" + digits(ct0) + "?&body=" + encodeURIComponent(txt), text: "Prévenir " + r.prenom + " par SMS" })); const w = waLink(ct0); if (w) row.append(el("a", { class: "btn small", href: w + (w.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(txt), target: "_blank", rel: "noopener", text: "WhatsApp" })); }
+          if (isPhone(ct0)) { row.append(el("a", { class: "btn solid", href: "sms:" + digits(ct0) + "?&body=" + encodeURIComponent(txt), text: "Envoyer un SMS à " + r.prenom })); row.append(el("a", { class: "btn", href: "tel:" + digits(ct0), text: "Appeler " + r.prenom })); const w = waLink(ct0); if (w) row.append(el("a", { class: "btn", href: w + (w.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(txt), target: "_blank", rel: "noopener", text: "WhatsApp" })); }
           if (isMail(ct0)) row.append(el("a", { class: "btn small solid", href: "mailto:" + ct0.trim() + "?subject=" + encodeURIComponent("Place réservée dans votre voiture") + "&body=" + encodeURIComponent(txt), text: "Prévenir " + r.prenom + " par e-mail" }));
           load(); if (row.children.length) { ok.append(row, el("button", { class: "btn small", type: "button", text: "Fermer", onclick: closeDlg })); f.replaceChildren(ok); } else closeDlg();
         }
