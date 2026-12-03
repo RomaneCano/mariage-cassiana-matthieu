@@ -86,15 +86,15 @@
     if (r.type === "offre" && !full && !m) {
       const f = el("form", { class: "cv-take", hidden: true, novalidate: true },
         el("label", {}, el("span", { text: "Votre prénom" }), el("input", { name: "prenom", maxlength: "40", autocomplete: "given-name", required: true })),
-        el("label", {}, el("span", { text: "Votre téléphone ou e-mail" }), el("input", { name: "contact", maxlength: "80", autocomplete: "off", required: true })),
+        el("label", {}, el("span", { text: "Votre numéro de téléphone" }), el("input", { name: "contact", type: "tel", inputmode: "tel", maxlength: "30", placeholder: "06 12 34 56 78", autocomplete: "tel", required: true })),
         Number(r.places) > 1 ? el("label", {}, el("span", { text: "Nombre de places à réserver" }), el("select", { name: "nb" }, ...Array.from({ length: Math.min(8, Number(r.places)) }, (_, i) => el("option", { value: String(i + 1), text: i === 0 ? "1 place (moi seul)" : (i + 1) + " places (moi + " + i + " autre" + (i > 1 ? "s" : "") + ")" })))) : "",
         el("label", { class: "cv-ok" }, el("input", { type: "checkbox", name: "ok" }), el("span", { text: "J'accepte que ces informations soient transmises à " + r.prenom + "." })),
         el("p", { class: "msg", hidden: true }),
         el("button", { class: "btn small solid", type: "submit", text: "Confirmer ma réservation" }));
       f.addEventListener("submit", async e => {
         e.preventDefault(); const msg = f.querySelector(".msg"), d = new FormData(f), pr = clean(d.get("prenom")), co = clean(d.get("contact"));
-        if (!pr || !co) return showMsg(msg, "Merci d'indiquer votre prénom et un moyen de vous contacter.", "err");
-        if (!isPhone(co) && !isMail(co)) return showMsg(msg, "Le contact doit être un numéro de téléphone ou une adresse e-mail valide.", "err");
+        if (!pr || !co) return showMsg(msg, "Merci d'indiquer votre prénom et votre numéro de téléphone.", "err");
+        if (!isPhone(co)) return showMsg(msg, "Indiquez un numéro de téléphone valide (ex. 06 12 34 56 78). Les adresses e-mail ne sont pas acceptées.", "err");
         if (!d.get("ok")) return showMsg(msg, "Cochez la case pour confirmer.", "err");
         const nb = Math.max(1, parseInt(d.get("nb"), 10) || 1);
         try {
@@ -219,9 +219,9 @@
       const type = f.get("type"), sens = f.get("sens"), prenom = clean(f.get("prenom")), depart = clean(f.get("depart")), arrivee = clean(f.get("arrivee")), heure = clean(f.get("heure")), contact = clean(f.get("contact")), note = clean(f.get("note"));
       let places = parseInt(f.get("places"), 10);
       const arriveeF = arrivee || (sens === "retour" ? "Mon hébergement" : "");
-      if (!prenom || !depart || !arriveeF || !contact) return showMsg(msg, "Merci de remplir le prénom, le lieu de départ, le lieu d'arrivée et un moyen de vous contacter.", "err");
+      if (!prenom || !depart || !arriveeF || !contact) return showMsg(msg, "Merci de remplir le prénom, le lieu de départ, le lieu d'arrivée et votre numéro de téléphone.", "err");
       const lieu = depart.slice(0, 38) + " → " + arriveeF.slice(0, 38);
-      if (!isPhone(contact) && !isMail(contact)) return showMsg(msg, "Le contact doit être un numéro de téléphone ou une adresse e-mail valide.", "err");
+      if (!isPhone(contact)) return showMsg(msg, "Indiquez un numéro de téléphone valide (ex. 06 12 34 56 78). Les adresses e-mail ne sont pas acceptées.", "err");
       if (!(places >= 1 && places <= 8)) return showMsg(msg, type === "offre" ? "Indiquez entre 1 et 8 places." : "Indiquez entre 1 et 8 personnes.", "err");
       if (!f.get("ok")) return showMsg(msg, "Cochez la case pour confirmer que ces informations peuvent être visibles des invités.", "err");
       const last = Number(localStorage.getItem("mariage:covoit-last") || 0);

@@ -1811,7 +1811,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
         <label>Je vais vers<input name="arrivee" maxlength="38" placeholder="ex. le domaine, Meaux, mon hébergement…" required></label>
         <label>Jour et heure approximatifs<input name="heure" maxlength="20" placeholder="ex. sam. 10 h, dim. 14 h"></label>
         <label id="cv-places-l">Nombre de places<input name="places" type="number" min="1" max="8" value="3"></label>
-        <label>Téléphone ou e-mail<input name="contact" maxlength="80" placeholder="06 12 34 56 78" autocomplete="off" required></label>
+        <label>Numéro de téléphone<input name="contact" type="tel" inputmode="tel" maxlength="30" placeholder="06 12 34 56 78" autocomplete="tel" required></label>
         <label>Précision (facultatif)<input name="note" maxlength="200" placeholder="ex. je reste sobre, petit détour possible"></label>
         <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;min-height:0;opacity:0">
         <label class="cv-ok"><input type="checkbox" name="ok"><span>J'accepte que mon prénom et mon contact soient visibles par les invités sur cette page.</span></label>
@@ -3153,7 +3153,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202612030911"></script>
-<script src="covoiturage.js?v=202612030917"></script>
+<script src="organisation.js?v=202612030918"></script>
+<script src="covoiturage.js?v=202612030918"></script>
 </body>
 </html>
