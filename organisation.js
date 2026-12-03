@@ -2584,7 +2584,7 @@ async function applySongsGate() {
   let pub = "0", admin = false;
   try { pub = await store.getSetting("songs_public"); } catch {}
   try { const { data } = await remote.auth.getSession(); if (data && data.session) { const r = await remote.rpc("is_admin"); admin = r.data === true; } } catch {}
-  const show = pub === "1" || admin;
+  const show = pub === "1";   // même vue pour tout le monde : les mariés gèrent les chants dans « Le site > Chants »
   document.body.classList.toggle("no-songs", !show);
   if (!show && location.hash === "#chants") location.hash = "#accueil";
   const box = $("#songs-pub");
