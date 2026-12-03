@@ -212,6 +212,7 @@
       let places = parseInt(f.get("places"), 10);
       const arriveeF = arrivee || (sens === "retour" ? "Mon hébergement" : "");
       if (!prenom || !depart || !arriveeF || !contact) return showMsg(msg, "Merci de remplir votre prénom, votre ville et votre numéro de téléphone.", "err");
+      if (!heure && sens !== "aller" && sens !== "retour") return showMsg(msg, "Précisez le jour et l'heure de départ (ex. sam. 10 h).", "err");
       const lieu = depart.slice(0, 38) + " → " + arriveeF.slice(0, 38);
       if (!isPhone(contact)) return showMsg(msg, "Indiquez un numéro de téléphone valide (ex. 06 12 34 56 78). Les adresses e-mail ne sont pas acceptées.", "err");
       if (!(places >= 1 && places <= 8)) return showMsg(msg, type === "offre" ? "Indiquez entre 1 et 8 places." : "Indiquez entre 1 et 8 personnes.", "err");
@@ -246,7 +247,7 @@
       auto = { d: d[0], a: d[1] };
       dep.closest("label").hidden = hideD; arr.closest("label").hidden = hideA;
       dep.required = !hideD; arr.required = !hideA;
-      const hr = form.querySelector("[name=heure]"); if (hr) { hr.closest("label").hidden = noHeure; if (noHeure) hr.value = ""; }
+      const hr = form.querySelector("[name=heure]"); if (hr) { hr.closest("label").hidden = noHeure; hr.required = !noHeure; hr.placeholder = "ex. sam. 10 h, lundi 9 h"; hr.closest("label").firstChild.nodeValue = "Jour et heure de départ"; if (noHeure) hr.value = ""; }
       requestAnimationFrame(() => { const hs = [...form.querySelectorAll("label:not(.full):not(.cv-ok)")].filter(l => !l.hidden); hs.forEach(l => l.classList.remove("span2")); if (hs.length % 2) hs[hs.length - 1].classList.add("span2"); });
       const ph = PH[sv]; dep.placeholder = "ex. " + ph[0]; arr.placeholder = "ex. " + ph[1];
       dep.closest("label").firstChild.nodeValue = "Ville de départ"; arr.closest("label").firstChild.nodeValue = sv === "retour" ? "Votre hébergement" : "Ville d'arrivée";
