@@ -34,6 +34,7 @@ function doPost(e) {
   if (rec && rec.action === "invite") return handleInvite(rec);
   if (rec && rec.action === "roadmap") return handleRoadmap(rec);
   if (rec && rec.action === "sync") return handleSync(rec);
+  if (rec && rec.action === "covoit") return handleCovoit(rec);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = guestSheet(ss);
   const last = sh.getLastRow();
@@ -84,6 +85,23 @@ function senderProblem() { return ""; }   // l'e-mail part du compte Google qui 
 function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
 function jsonOut(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/* Nouvelle annonce de covoiturage (proposée ou recherchée) : un e-mail part toujours vers REPLY_TO (adresse fixe, jamais choisie par le site) */
+function handleCovoit(rec) {
+  try {
+    const c = CacheService.getScriptCache(), hk = "cv:h:" + Utilities.formatDate(new Date(), "UTC", "yyyyMMddHH"), n = Number(c.get(hk) || 0);
+    if (n >= 30 || MailApp.getRemainingDailyQuota() < 1) return jsonOut({ ok: false, error: "limite" });   // garde-fou anti-abus
+    c.put(hk, String(n + 1), 4000);
+    const t = x => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 160);
+    const offre = rec.type === "offre", sens = ({ aller: "De l'église au domaine", retour: "Du domaine à l'hébergement", venir: "Pour venir au mariage", rentrer: "Pour rentrer chez soi", both: "Aller et retour" })[rec.sens] || t(rec.sens);
+    const lignes = [["Qui", t(rec.prenom)], ["Téléphone", t(rec.contact)], ["Trajet", t(rec.lieu)], ["Catégorie", sens], ["Heure", t(rec.heure) || "—"], [offre ? "Places proposées" : "Personnes à transporter", t(rec.places)], ["Note", t(rec.note) || "—"]];
+    const sujet = (offre ? "Covoiturage : " + t(rec.prenom) + " propose un trajet" : "Covoiturage : " + t(rec.prenom) + " cherche une place");
+    const texte = sujet + "\n\n" + lignes.map(l => l[0] + " : " + l[1]).join("\n") + "\n\nÀ voir sur le site, onglet Covoiturage.";
+    const html = '<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:18px;background:#fffdf8;border:1px solid #e3dcc4;border-radius:12px;color:#3a3c12"><h2 style="margin:0 0 10px;font-size:18px;color:#4f5020">' + esc(sujet) + '</h2><table style="border-collapse:collapse;width:100%">' + lignes.map(l => '<tr><td style="padding:5px 10px 5px 0;color:#8a8470;vertical-align:top;white-space:nowrap">' + esc(l[0]) + '</td><td style="padding:5px 0"><b>' + esc(l[1]) + '</b></td></tr>').join("") + '</table><p style="color:#8a8470;font-size:13px;margin:14px 0 0">À voir sur le site, onglet Covoiturage.</p></div>';
+    MailApp.sendEmail({ to: REPLY_TO, subject: sujet, body: texte, htmlBody: html, name: "Site du mariage" });
+    return jsonOut({ ok: true });
+  } catch (err) { return jsonOut({ ok: false, error: String(err) }); }
+}
 
 function handleInvite(rec) {
   const key = PropertiesService.getScriptProperties().getProperty("INVITE_KEY");

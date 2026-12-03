@@ -232,6 +232,7 @@
         const m = mine(); m[id] = edit_code; saveMine(m); try { localStorage.setItem("mariage:covoit-last", String(Date.now())); } catch {}
         form.reset(); lastOffre = null; auto = { d: "", a: "" }; closeForm(); syncType();
         toast("Annonce publiée. Merci ! Vous pourrez la retirer depuis cet appareil.");
+        try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "" }) }).catch(() => {}); } catch {}   // prévient les mariés par e-mail
         // on montre l'annonce qu'on vient de publier : bon onglet, sans recherche qui la masquerait
         sq.t = ""; sq.d = ""; sq.a = ""; sq.n = 0; { const sf2 = $("#cv-search"); if (sf2) sf2.reset(); }
         filter = ["aller", "retour", "venir", "rentrer"].includes(sens) ? sens : "all"; refreshF();
