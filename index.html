@@ -1651,6 +1651,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
 #org-body[data-re] > *{animation:none}
 .verse-card{animation:softFocus 1.2s ease-out .15s backwards}
 .pub-card#songs-pub{display:grid!important;gap:10px}.songs-link{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.songs-link input{min-height:38px}
+.cv-item.cv-new{outline:3px solid #76773f;outline-offset:3px;animation:cvpulse 1.2s ease 2}@keyframes cvpulse{50%{outline-color:#c9a24a}}
 </style>
 </head>
 <body>
@@ -3151,7 +3152,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202612030904"></script>
-<script src="covoiturage.js?v=202611161745"></script>
+<script src="organisation.js?v=202612030911"></script>
+<script src="covoiturage.js?v=202612030911"></script>
 </body>
 </html>

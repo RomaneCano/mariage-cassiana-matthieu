@@ -119,7 +119,7 @@
     const nzr = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
     const f0 = nzr(rt.from), t0 = nzr(rt.to);
     const generic = (r.sens === "aller" && f0 === "l'eglise" && t0 === "le domaine") || (r.sens === "retour" && f0 === "le domaine" && ["", "mon hebergement", "l'hebergement", "hebergement", "mon logement"].includes(t0));
-    return el("article", { class: "cv-item" + (full ? " full" : "") + (r.type === "demande" ? " ask" : "") },
+    return el("article", { class: "cv-item" + (full ? " full" : "") + (r.type === "demande" ? " ask" : ""), "data-cvid": r.id },
       el("div", { class: "cv-top" }, el("span", { class: "cv-who" }, el("b", { text: r.prenom }), el("span", { class: "cv-kind", text: r.type === "demande" ? "cherche une place" : "propose" })), el("span", { class: "cv-badge", text: kind })),
       generic ? "" : el("div", { class: "cv-route", role: "text", "aria-label": "Départ : " + rt.from + ". Arrivée : " + rt.to }, el("b", { text: rt.from }), el("span", { class: "ar", "aria-hidden": "true", text: "→" }), el("b", { text: rt.to })),
       r.heure || r.note ? el("p", { class: "cv-line" }, r.heure ? "Vers " + r.heure : "", r.heure && r.note ? " · " : "", r.note ? el("i", { text: r.note }) : "") : "",
@@ -222,7 +222,13 @@
         await api.add({ id, type, sens, prenom, lieu, heure: heure || null, places, contact, note: note || null, edit_code });
         const m = mine(); m[id] = edit_code; saveMine(m); try { localStorage.setItem("mariage:covoit-last", String(Date.now())); } catch {}
         form.reset(); lastOffre = null; auto = { d: "", a: "" }; closeForm(); syncType();
-        toast("Annonce publiée. Merci ! Vous pourrez la retirer depuis cet appareil."); load();
+        toast("Annonce publiée. Merci ! Vous pourrez la retirer depuis cet appareil.");
+        // on montre l'annonce qu'on vient de publier : bon onglet, sans recherche qui la masquerait
+        sq.t = ""; sq.d = ""; sq.a = ""; sq.n = 0; { const sf2 = $("#cv-search"); if (sf2) sf2.reset(); }
+        filter = ["aller", "retour", "venir", "rentrer"].includes(sens) ? sens : "all"; refreshF();
+        await load();
+        const card = document.querySelector('[data-cvid="' + id + '"]');
+        if (card) { card.classList.add("cv-new"); card.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => card.classList.remove("cv-new"), 4000); }
       } catch (err) {
         showMsg(msg, /covoiturage/i.test(String(err && err.message)) || (err && err.code === "PGRST205") ? "Le covoiturage n'est pas encore activé sur le site. Revenez plus tard." : "Publication impossible pour le moment. Réessayez dans un instant.", "err");
       }
