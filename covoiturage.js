@@ -137,130 +137,112 @@
   }
   const toast = t => { if (typeof showToast === "function") showToast(t); else alert(t); };
 
-  const nz = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  const sq = { t: "", d: "", a: "", n: 0 };
-  const split = r => { const i = String(r.lieu || "").indexOf(" → "); return i < 0 ? [r.lieu || "", r.lieu || ""] : [r.lieu.slice(0, i), r.lieu.slice(i + 3)]; };
-  const matchQ = r => {
-    if (sq.t && r.type !== sq.t) return false;
-    const [d, a] = split(r);
-    if (sq.d && !nz(d).includes(nz(sq.d))) return false;
-    if (sq.a && !nz(a).includes(nz(sq.a))) return false;
-    if (sq.n && !(r.type === "offre" && Number(r.places) >= sq.n)) return false;
-    return true;
-  };
-  const searching = () => !!(sq.t || sq.d || sq.a || sq.n);
-  function refreshSearch() {
-    const f = $("#cv-search"); if (!f) return; f.hidden = list.length < 1 && !searching();
-    const dl = $("#cv-places-dl"); if (dl) { const set = new Set(); list.forEach(r => split(r).forEach(x => x && set.add(x))); dl.replaceChildren(...[...set].sort().map(v => el("option", { value: v }))); }
-  }
   const isFull = r => r.type === "offre" && Number(r.places) <= 0;
+  let mode = null;   // null | "cherche" | "propose"
+  const sensOf = r => r.sens === "both" ? ["aller", "retour"] : [r.sens];
   function renderList() {
     const host = $("#cv-list"); if (!host) return; host.replaceChildren();
-    const GRP = { j: ["aller", "retour"], h: ["venir", "rentrer"] }, inG = sv => filter === "all" || filter === sv || (GRP[filter] || []).includes(sv);
-    const shown = list.filter(r => (inG(r.sens) || (r.sens === "both" && (inG("aller") || inG("retour")))) && matchQ(r));
-    refreshSearch(); const cnt = $("#cv-count"); if (cnt) { cnt.hidden = !searching(); cnt.textContent = shown.length ? shown.length + " annonce" + (shown.length > 1 ? "s correspondent" : " correspond") + " à votre recherche." : "Aucune annonce ne correspond. Essayez moins de critères ou proposez votre propre trajet."; }
-    const open = shown.filter(r => !isFull(r)), full = shown.filter(isFull);
-    const groups = [["aller", "retour"], ["venir", "rentrer"]];
-    const HEAD = [["", "Le jour J, sur place", "Les petits trajets de la journée et de la fin de soirée."], ["", "Depuis chez vous", "Les trajets entre chez vous et le mariage, à l'aller comme au retour."]];
-    groups.forEach((g, gi) => {
-      if (!g.some(inG)) return;
-      const blk = el("section", { class: "cv-block b" + gi }, filter === "all" ? el("h3", { class: "cv-btitle", text: HEAD[gi][1] }) : "");
-      host.append(blk); if (searching() && !g.some(sv => open.some(r => r.sens === sv || (r.sens === "both" && gi === 0)))) { blk.remove(); return; }
-      const cols = el("div", { class: "cv-cols" + (g.filter(inG).length > 1 ? "" : " one") }); blk.append(cols);
-      g.forEach(sv => {
-        if (!inG(sv)) return;
-        const rows = open.filter(r => r.sens === sv || r.sens === "both" && gi === 0);
-        const col = el("div", { class: "cv-col" }, el("h3", { class: "cat", text: SENS[sv] }), el("p", { class: "cv-sub", text: SUBS[sv] }));
-        if (!rows.length && searching()) return;
-        if (!rows.length) col.append(el("p", { class: "hint cv-empty", text: "Aucune annonce pour l'instant. Soyez le premier à vous proposer !" }));
-        else col.append(el("div", { class: "cv-grid" }, ...rows.map(card)));
-        cols.append(col);
-      });
-    });
-    if (full.length) host.append(el("details", { class: "cv-archive" }, el("summary", { text: "Trajets complets (" + full.length + ")" }), el("div", { class: "cv-grid" }, ...full.map(card))));
+    const mm = mine(), isMine = r => !!mm[r.id], cnt = $("#cv-count"); if (cnt) cnt.hidden = true;
+    const grid = rows => el("div", { class: "cv-grid" }, ...rows.map(card));
+    const title = t => el("h3", { class: "cat", text: t });
+    if (mode === "cherche") {
+      if (!filter || filter === "all") { host.append(el("p", { class: "cv-hint0", text: "Choisissez votre trajet pour voir les places proposées." })); return; }
+      const offers = list.filter(r => r.type === "offre" && !isFull(r) && sensOf(r).includes(filter));
+      const mineAsk = list.filter(r => r.type === "demande" && isMine(r) && sensOf(r).includes(filter));
+      host.append(title(SENS[filter]), el("p", { class: "cv-sub", text: SUBS[filter] }));
+      if (offers.length) host.append(grid(offers)); else host.append(el("p", { class: "hint cv-empty", text: "Aucune place proposée pour ce trajet pour l'instant." }));
+      if (mineAsk.length) host.append(title("Ma demande"), grid(mineAsk));
+      else host.append(el("p", { class: "cv-more" }, el("button", { class: "btn", type: "button", id: "cv-want", text: offers.length ? "Aucun ne me convient : prévenez-moi" : "Me faire contacter quand une place se libère", onclick: () => openForm("demande") })));
+      return;
+    }
+    // propose / accueil : mes annonces, et pour un conducteur les personnes qui cherchent le même trajet
+    const own = list.filter(isMine);
+    const driverSens = new Set(); own.filter(r => r.type === "offre").forEach(r => sensOf(r).forEach(s => driverSens.add(s)));
+    const asks = list.filter(r => r.type === "demande" && !isMine(r) && (isAdm || sensOf(r).some(s => driverSens.has(s))));
+    const rest = isAdm ? list.filter(r => !isMine(r) && r.type === "offre") : [];
+    if (!own.length && !asks.length && !rest.length) { if (mode !== "propose") host.append(el("p", { class: "cv-hint0", text: "Choisissez une des deux options ci-dessus pour commencer." })); return; }
+    if (own.length) host.append(title("Mes annonces"), grid(own));
+    if (asks.length) host.append(title("Ils cherchent une place"), el("p", { class: "cv-sub", text: isAdm ? "Visible par vous seuls" : "Sur vos trajets, visibles uniquement par les conducteurs" }), grid(asks));
+    if (rest.length) host.append(title("Autres places proposées"), grid(rest));
   }
   async function load() {
     try { list = await api.list(); } catch { list = []; const h = $("#cv-list"); if (h) h.replaceChildren(el("p", { class: "hint", text: "Les annonces ne peuvent pas être chargées pour le moment. Réessayez dans un instant." })); return; }
     renderList();
   }
+  let openForm = () => {}, refreshT = () => {};
 
   function build() {
     if (panelBuilt) return; panelBuilt = true;
-    const sf = $("#cv-search");
-    if (sf) {
-      const upd = () => { sq.t = sf.elements.t.value; sq.d = sf.elements.d.value; sq.a = sf.elements.a.value; sq.n = Number(sf.elements.n.value) || 0; renderList(); };
-      sf.addEventListener("input", upd); sf.addEventListener("change", upd); sf.addEventListener("submit", e => { e.preventDefault(); upd(); });
-      $("#cv-search-clear").addEventListener("click", () => { sf.reset(); upd(); });
-    }
-    const fbox = $("#cv-filter"), sub = $("#cv-sub2");
-    const SUBL = { j: [["j", "Les deux trajets"], ["aller", "De l'église au domaine"], ["retour", "Du domaine à l'hébergement"]], h: [["h", "Les deux trajets"], ["venir", "Se rendre au mariage"], ["rentrer", "Rentrer chez soi"]] };
-    const refreshF = () => {
-      const top = filter === "all" ? "all" : (filter === "j" || filter === "aller" || filter === "retour") ? "j" : "h";
-      fbox.querySelectorAll(".cv-seg [data-cv]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.cv === top)));
-      sub.replaceChildren(); sub.hidden = top === "all";
-      if (top !== "all") SUBL[top].forEach(([v, l]) => sub.append(el("button", { type: "button", "data-cv": v, class: "cv-chip", "aria-pressed": String(v === filter), text: l })));
+    const trips = $("#cv-trips"), form = $("#cv-form"), msg = $("#cv-msg"), btns = document.querySelectorAll("[data-cvt]");
+    const typeSel = form.querySelector("[name=type]"), placesLbl = $("#cv-places-l"), ft = $("#cv-ft"), sub = $("#cv-submit");
+    const dep = form.querySelector("[name=depart]"), arr = form.querySelector("[name=arrivee]"), sensSel = form.querySelector("[name=sens]");
+    refreshT = () => { trips.querySelectorAll("[data-sens]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.sens === filter))); btns.forEach(x => x.setAttribute("aria-pressed", String((mode === "cherche" && x.dataset.cvt === "demande") || (mode === "propose" && x.dataset.cvt === "offre")))); };
+    const closeForm = () => { form.hidden = true; };
+    openForm = type => {
+      typeSel.value = type; typeSel.dispatchEvent(new Event("change"));
+      if (type === "demande" && filter && filter !== "all") { sensSel.value = filter; sensSel.dispatchEvent(new Event("change")); }
+      form.hidden = false; form.scrollIntoView({ block: "nearest", behavior: "smooth" }); form.querySelector("[name=prenom]").focus({ preventScroll: true });
     };
-    fbox.addEventListener("click", e => { const b = e.target.closest("[data-cv]"); if (!b) return; filter = b.dataset.cv; refreshF(); renderList(); });
-    refreshF();
-    const form = $("#cv-form"), msg = $("#cv-msg"), btns = document.querySelectorAll("[data-cvt]"), typeSel0 = form.querySelector("[name=type]");
-    const mark = () => btns.forEach(x => { const on = !form.hidden && typeSel0.value === x.dataset.cvt; x.classList.toggle("solid", on); x.setAttribute("aria-expanded", String(on)); });
-    const closeForm = () => { form.hidden = true; mark(); };
-    typeSel0.addEventListener("change", mark);
     btns.forEach(b => b.addEventListener("click", () => {
-      const same = !form.hidden && typeSel0.value === b.dataset.cvt;
-      if (same) return closeForm();
-      typeSel0.value = b.dataset.cvt; typeSel0.dispatchEvent(new Event("change"));
-      form.hidden = false; mark();
-      form.scrollIntoView({ block: "nearest", behavior: "smooth" }); form.querySelector("[name=prenom]").focus({ preventScroll: true });
+      const t = b.dataset.cvt, m = t === "demande" ? "cherche" : "propose";
+      if (mode === m) { mode = null; trips.hidden = true; closeForm(); }
+      else { mode = m; closeForm(); trips.hidden = m !== "cherche"; if (m === "propose") { filter = "all"; openForm("offre"); } else filter = "all"; }
+      refreshT(); renderList();
     }));
+    trips.addEventListener("click", e => { const b = e.target.closest("[data-sens]"); if (!b) return; filter = b.dataset.sens; closeForm(); refreshT(); renderList(); });
     form.addEventListener("submit", async e => {
       e.preventDefault(); msg.hidden = true;
       const f = new FormData(form); if (f.get("website")) return; // piège à robots
       const type = f.get("type"), sens = f.get("sens"), prenom = clean(f.get("prenom")), depart = clean(f.get("depart")), arrivee = clean(f.get("arrivee")), heure = clean(f.get("heure")), contact = clean(f.get("contact")), note = clean(f.get("note"));
       let places = parseInt(f.get("places"), 10);
       const arriveeF = arrivee || (sens === "retour" ? "Mon hébergement" : "");
-      if (!prenom || !depart || !arriveeF || !contact) return showMsg(msg, "Merci de remplir le prénom, le lieu de départ, le lieu d'arrivée et votre numéro de téléphone.", "err");
+      if (!prenom || !depart || !arriveeF || !contact) return showMsg(msg, "Merci de remplir votre prénom, votre ville et votre numéro de téléphone.", "err");
       const lieu = depart.slice(0, 38) + " → " + arriveeF.slice(0, 38);
       if (!isPhone(contact)) return showMsg(msg, "Indiquez un numéro de téléphone valide (ex. 06 12 34 56 78). Les adresses e-mail ne sont pas acceptées.", "err");
       if (!(places >= 1 && places <= 8)) return showMsg(msg, type === "offre" ? "Indiquez entre 1 et 8 places." : "Indiquez entre 1 et 8 personnes.", "err");
-      if (!f.get("ok")) return showMsg(msg, "Cochez la case pour confirmer que ces informations peuvent être visibles des invités.", "err");
+      if (!f.get("ok")) return showMsg(msg, "Cochez la case pour confirmer.", "err");
       const last = Number(localStorage.getItem("mariage:covoit-last") || 0);
       if (Date.now() - last < 15000) return showMsg(msg, "Un instant avant de publier une nouvelle annonce.", "err");
       const edit_code = code(), id = newId() || uid();
       try {
         await api.add({ id, type, sens, prenom, lieu, heure: heure || null, places, contact, note: note || null, edit_code });
         const m = mine(); m[id] = edit_code; saveMine(m); try { localStorage.setItem("mariage:covoit-last", String(Date.now())); } catch {}
-        form.reset(); lastOffre = null; auto = { d: "", a: "" }; closeForm(); syncType();
-        toast("Annonce publiée. Merci ! Vous pourrez la retirer depuis cet appareil.");
+        form.reset(); closeForm(); syncType();
+        toast(type === "offre" ? "Annonce publiée. Merci !" : "C'est noté. Un conducteur pourra vous appeler.");
         try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "" }) }).catch(() => {}); } catch {}   // prévient les mariés par e-mail
-        // on montre l'annonce qu'on vient de publier : bon onglet, sans recherche qui la masquerait
-        sq.t = ""; sq.d = ""; sq.a = ""; sq.n = 0; { const sf2 = $("#cv-search"); if (sf2) sf2.reset(); }
-        filter = ["aller", "retour", "venir", "rentrer"].includes(sens) ? sens : "all"; refreshF();
-        await load();
-        const card = document.querySelector('[data-cvid="' + id + '"]');
-        if (card) { card.classList.add("cv-new"); card.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => card.classList.remove("cv-new"), 4000); }
+        if (type === "demande") { mode = "cherche"; filter = sens; trips.hidden = false; } else { mode = "propose"; trips.hidden = true; }
+        refreshT(); await load();
+        const c = document.querySelector('[data-cvid="' + id + '"]');
+        if (c) { c.classList.add("cv-new"); c.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => c.classList.remove("cv-new"), 4000); }
       } catch (err) {
         showMsg(msg, /covoiturage/i.test(String(err && err.message)) || (err && err.code === "PGRST205") ? "Le covoiturage n'est pas encore activé sur le site. Revenez plus tard." : "Publication impossible pour le moment. Réessayez dans un instant.", "err");
       }
     });
-    const typeSel = form.querySelector("[name=type]"), placesLbl = $("#cv-places-l");
-    const dep = form.querySelector("[name=depart]"), arr = form.querySelector("[name=arrivee]"), sensSel = form.querySelector("[name=sens]");
     let auto = { d: "", a: "" };
-    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "mon hôtel, Meaux, Paris 12e…"], venir: ["chez moi, Paris, Toulouse…", "le mariage"], rentrer: ["le mariage", "chez moi, Paris, Toulouse…"] };
+    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "mon hôtel"], venir: ["Paris, Toulouse, Meaux…", "le mariage"], rentrer: ["le mariage", "Paris, Toulouse, Meaux…"] };
     const syncSens = () => {
-      const d = DEF[sensSel.value]; if (!d) return;
-      const jj = sensSel.value === "aller", rr = sensSel.value === "retour";   // trajets du jour J : le titre dit déjà d'où à où
-      if (jj || rr || !dep.value || dep.value === auto.d) dep.value = d[0];
-      if (jj || !arr.value || arr.value === auto.a) arr.value = d[1];
+      const sv = sensSel.value, d = DEF[sv]; if (!d) return;
+      const hideD = sv === "aller" || sv === "retour" || sv === "rentrer", hideA = sv === "aller" || sv === "retour" || sv === "venir", noHeure = sv === "aller" || sv === "retour";
+      if (hideD || !dep.value || dep.value === auto.d) dep.value = d[0];
+      if (hideA || !arr.value || arr.value === auto.a) arr.value = d[1];
       auto = { d: d[0], a: d[1] };
-      dep.closest("label").hidden = jj || rr; arr.closest("label").hidden = jj;
-      const hr = form.querySelector("[name=heure]"); if (hr) { hr.closest("label").hidden = jj || rr; if (jj || rr) hr.value = ""; }   // l'horaire est déjà connu : après la cérémonie / vers 4 h
-      dep.required = !(jj || rr); arr.required = !(jj || rr);
-      const ph = PH[sensSel.value]; dep.placeholder = "ex. " + ph[0]; arr.placeholder = "ex. " + ph[1];
+      dep.closest("label").hidden = hideD; arr.closest("label").hidden = hideA;
+      dep.required = !hideD; arr.required = !hideA;
+      const hr = form.querySelector("[name=heure]"); if (hr) { hr.closest("label").hidden = noHeure; if (noHeure) hr.value = ""; }
+      const ph = PH[sv]; dep.placeholder = "ex. " + ph[0]; arr.placeholder = "ex. " + ph[1];
+      dep.closest("label").firstChild.nodeValue = "Ville de départ"; arr.closest("label").firstChild.nodeValue = "Ville d'arrivée";
     };
     sensSel.addEventListener("change", syncSens);
     const placesIn = placesLbl.querySelector("input"); let lastOffre = null;
-    const syncType = () => { const offre = typeSel.value === "offre"; placesLbl.firstChild.nodeValue = offre ? "Nombre de places" : "Nombre de personnes"; if (lastOffre !== offre) { placesIn.value = offre ? "3" : "1"; lastOffre = offre; } syncSens(); };
+    const syncType = () => {
+      const offre = typeSel.value === "offre";
+      placesLbl.firstChild.nodeValue = offre ? "Nombre de places" : "Nombre de personnes";
+      if (lastOffre !== offre) { placesIn.value = offre ? "3" : "1"; lastOffre = offre; }
+      sensSel.closest("label").hidden = !offre;
+      ft.textContent = offre ? "Je propose des places" : "Laissez votre numéro : un conducteur vous appellera";
+      sub.textContent = offre ? "Publier mon trajet" : "Me faire contacter";
+      syncSens();
+    };
     typeSel.addEventListener("change", syncType); syncType();
   }
 
