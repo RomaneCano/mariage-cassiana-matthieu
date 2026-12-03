@@ -144,6 +144,12 @@
 
   const isFull = r => r.type === "offre" && Number(r.places) <= 0;
   let mode = null;   // null | "cherche" | "propose"
+  let sug = null;    // dernière annonce publiée : on lui suggère les trajets qui correspondent
+  const nzs = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const farCity = r => { const p = String(r.lieu || "").split(" → "); return nzs(r.sens === "venir" ? p[0] : r.sens === "rentrer" || r.sens === "retour" ? p[1] : ""); };
+  const sameSens = (a, b) => a.sens === b.sens || a.sens === "both" || b.sens === "both";
+  const score = (a, b) => { const x = farCity(a), y = farCity(b); return x && y && (x.includes(y) || y.includes(x) || x.split(" ")[0] === y.split(" ")[0]) ? 1 : 0; };
+  const suggestFor = rec => list.filter(x => x.id !== rec.id && sameSens(rec, x) && (rec.type === "offre" ? x.type === "demande" : x.type === "offre" && Number(x.places) > 0)).sort((p, q) => score(rec, q) - score(rec, p) || String(q.created_at).localeCompare(String(p.created_at)));
   const sensOf = r => r.sens === "both" ? ["aller", "retour"] : [r.sens];
   function renderList() {
     const host = $("#cv-list"); if (!host) return; host.replaceChildren();
@@ -152,9 +158,9 @@
     const title = t => el("h3", { class: "cat", text: t });
     if (mode === "cherche") {
       if (!filter || filter === "all") { host.append(el("p", { class: "cv-hint0", text: "Choisissez votre trajet pour voir les places proposées." })); return; }
-      const offers = list.filter(r => r.type === "offre" && !isFull(r) && sensOf(r).includes(filter));
+      const offers0 = list.filter(r => r.type === "offre" && !isFull(r) && sensOf(r).includes(filter)), ma = list.find(r => r.type === "demande" && isMine(r) && sensOf(r).includes(filter)), offers = ma ? offers0.slice().sort((p, q) => score(ma, q) - score(ma, p)) : offers0;
       const mineAsk = list.filter(r => r.type === "demande" && isMine(r) && sensOf(r).includes(filter));
-      host.append(title(SENS[filter]), el("p", { class: "cv-sub", text: SUBS[filter] }));
+      host.append(title(SENS[filter]), el("p", { class: "cv-sub", text: mineAsk.length && offers.length ? "Places qui correspondent à votre demande" : SUBS[filter] }));
       if (offers.length) host.append(grid(offers)); else host.append(el("p", { class: "hint cv-empty", text: "Aucune place proposée pour ce trajet pour l'instant." }));
       if (mineAsk.length) host.append(title("Ma demande"), grid(mineAsk));
       else host.append(el("p", { class: "cv-more" }, el("span", { class: "hint", text: "Rien ne vous convient ? Votre prénom et votre numéro seront visibles seulement des conducteurs de ce trajet : c'est eux qui vous appelleront." }), el("br"), el("button", { class: "btn", type: "button", id: "cv-want", text: offers.length ? "Aucun ne me convient : laisser mon numéro" : "Laisser mon numéro aux conducteurs", onclick: () => openForm("demande") })));
@@ -163,10 +169,13 @@
     // propose / accueil : mes annonces, et pour un conducteur les personnes qui cherchent le même trajet
     const own = list.filter(isMine);
     const driverSens = new Set(); own.filter(r => r.type === "offre").forEach(r => sensOf(r).forEach(s => driverSens.add(s)));
-    const asks = list.filter(r => r.type === "demande" && !isMine(r) && (isAdm || sensOf(r).some(s => driverSens.has(s))));
+    const sr = sug && list.find(x => x.id === sug), sm = sr ? suggestFor(sr) : [], smIds = new Set(sm.map(x => x.id));
+    if (sr) host.append(el("div", { class: "cv-suggest" }, title(sm.length ? (sr.type === "offre" ? "Ils cherchent justement ce trajet" : "Ces conducteurs font votre trajet") : "Pas encore de correspondance"), el("p", { class: "cv-sub", text: sm.length ? (sr.type === "offre" ? "Appelez-les : ils attendent une place." : "Appelez-en un pour réserver.") : "Votre annonce est publiée. Dès qu'une personne cherche ou propose le même trajet, elle la verra ou vous la verrez ici." }), sm.length ? grid(sm.slice(0, 6)) : ""));
+    const asks = list.filter(r => r.type === "demande" && !isMine(r) && !smIds.has(r.id) && (isAdm || sensOf(r).some(s => driverSens.has(s))));
     const rest = isAdm ? list.filter(r => !isMine(r) && r.type === "offre") : [];
-    if (!own.length && !asks.length && !rest.length) { if (mode !== "propose") host.append(el("p", { class: "cv-hint0", text: "Choisissez une des deux options ci-dessus pour commencer." })); return; }
+    if (!own.length && !asks.length && !rest.length && !sug) { if (mode !== "propose") host.append(el("p", { class: "cv-hint0", text: "Choisissez une des deux options ci-dessus pour commencer." })); return; }
     if (own.length) host.append(title("Mes annonces"), grid(own));
+    if (!own.length && !asks.length && !rest.length && sr) return;
     if (asks.length) host.append(title("Ils cherchent une place"), el("p", { class: "cv-sub", text: isAdm ? "Visible par vous seuls" : "Sur vos trajets, visibles uniquement par les conducteurs" }), grid(asks));
     if (rest.length) host.append(title("Autres places proposées"), grid(rest));
   }
@@ -190,6 +199,7 @@
     };
     btns.forEach(b => b.addEventListener("click", () => {
       const t = b.dataset.cvt, m = t === "demande" ? "cherche" : "propose";
+      sug = null;
       if (mode === m) { mode = null; trips.hidden = true; closeForm(); }
       else { mode = m; closeForm(); trips.hidden = m !== "cherche"; if (m === "propose") { filter = "all"; openForm("offre"); } else filter = "all"; }
       refreshT(); renderList();
@@ -214,6 +224,7 @@
         const m = mine(); m[id] = edit_code; saveMine(m); try { localStorage.setItem("mariage:covoit-last", String(Date.now())); } catch {}
         form.reset(); closeForm(); syncType();
         toast(type === "offre" ? "Annonce publiée. Merci !" : "C'est noté. Un conducteur pourra vous appeler.");
+        sug = id;
         if (type === "demande") { mode = "cherche"; filter = sens; trips.hidden = false; } else { mode = "propose"; trips.hidden = true; }
         refreshT(); await load();
         const same = x => x.id !== id && (x.sens === sens || x.sens === "both" || sens === "both");
