@@ -65,7 +65,7 @@
   const isPhone = s => /^(\+?\d[\d .-]{7,17}\d)$/.test(String(s).trim());
   const isMail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s).trim());
 
-  const DEF = { aller: ["L'église", "Le domaine"], retour: ["Le domaine", ""], venir: ["", "Le mariage (Lagny-sur-Marne)"], rentrer: ["Le mariage (Lagny-sur-Marne)", ""] };
+  const DEF = { aller: ["L'église", "Le domaine"], retour: ["Le domaine", ""], venir: ["", "Le mariage (Lagny-sur-Marne)"], rentrer: ["", ""] };
   const LEG = { aller: ["L'église", "Le domaine"], retour: ["Le domaine", "Mon hébergement"] };
   function route(r) {
     const parts = String(r.lieu || "").split(" → ");
@@ -248,10 +248,10 @@
       }
     });
     let auto = { d: "", a: "" };
-    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "Hôtel Ibis Meaux"], venir: ["Paris, Toulouse, Meaux…", "le mariage"], rentrer: ["le mariage", "Paris, Toulouse, Meaux…"] };
+    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "Hôtel Ibis Meaux"], venir: ["Paris, Toulouse, Meaux…", "le mariage"], rentrer: ["Hôtel Ibis Meaux, gîte à Lagny", "Paris, Toulouse, Meaux…"] };
     const syncSens = () => {
       const sv = sensSel.value, d = DEF[sv]; if (!d) return;
-      const hideD = sv === "aller" || sv === "retour" || sv === "rentrer", hideA = sv === "aller" || sv === "venir", noHeure = sv === "aller" || sv === "retour";
+      const hideD = sv === "aller" || sv === "retour", hideA = sv === "aller" || sv === "venir", noHeure = sv === "aller" || sv === "retour";
       if (hideD || !dep.value || dep.value === auto.d) dep.value = d[0];
       if (hideA || !arr.value || arr.value === auto.a) arr.value = d[1];
       auto = { d: d[0], a: d[1] };
@@ -260,7 +260,7 @@
       const hr = form.querySelector("[name=heure]"); if (hr) { hr.closest("label").hidden = noHeure; hr.required = !noHeure; hr.placeholder = "ex. sam. 10 h, lundi 9 h"; hr.closest("label").firstChild.nodeValue = "Jour et heure de départ"; if (noHeure) hr.value = ""; }
       requestAnimationFrame(() => { const hs = [...form.querySelectorAll("label:not(.full):not(.cv-ok)")].filter(l => !l.hidden); hs.forEach(l => l.classList.remove("span2")); if (hs.length % 2) hs[hs.length - 1].classList.add("span2"); });
       const ph = PH[sv]; dep.placeholder = "ex. " + ph[0]; arr.placeholder = "ex. " + ph[1];
-      dep.closest("label").firstChild.nodeValue = "Ville de départ"; arr.closest("label").firstChild.nodeValue = sv === "retour" ? "Votre hébergement" : "Ville d'arrivée";
+      dep.closest("label").firstChild.nodeValue = sv === "rentrer" ? "Départ (votre hébergement)" : "Ville de départ"; arr.closest("label").firstChild.nodeValue = sv === "retour" ? "Votre hébergement" : "Ville d'arrivée";
     };
     sensSel.addEventListener("change", syncSens);
     const placesIn = placesLbl.querySelector("input"); let lastOffre = null;
