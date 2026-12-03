@@ -2581,20 +2581,38 @@ document.addEventListener("keydown", e => { const lb = $("#lightbox"); if (!lb |
 /* Chants : masqués aux invités tant que les mariés ne les ont pas publiés (visibles pour eux dans tous les cas) */
 async function applySongsGate() {
   if (!remote) return;
-  let pub = "0", admin = false;
-  try { pub = await store.getSetting("songs_public"); } catch {}
-  try { const { data } = await remote.auth.getSession(); if (data && data.session) { const r = await remote.rpc("is_admin"); admin = r.data === true; } } catch {}
-  const show = pub === "1";   // même vue pour tout le monde : les mariés gèrent les chants dans « Le site > Chants »
+  let pub = "0", code = "";
+  try { pub = (await store.getSetting("songs_public")) || "0"; } catch {}
+  try { code = (await store.getSetting("songs_code")) || ""; } catch {}
+  // lien privé : ?chorale=CODE (retenu sur l'appareil pour que l'onglet reste visible ensuite)
+  let have = false;
+  if (pub === "link" && code) {
+    let given = ""; try { given = new URLSearchParams(location.search).get("chorale") || ""; } catch {}
+    try { if (given && given === code) localStorage.setItem("songs_ok", code); have = localStorage.getItem("songs_ok") === code; } catch { have = given === code; }
+  }
+  const show = pub === "1" || have;   // les mariés gèrent les chants dans « Le site > Chants » ; l'onglet public suit les mêmes règles pour tout le monde
   document.body.classList.toggle("no-songs", !show);
   if (!show && location.hash === "#chants") location.hash = "#accueil";
+  if (show && have && /[?&]chorale=/.test(location.search) && !location.hash) location.hash = "#chants";
   const box = $("#songs-pub");
   if (box) {
-    const isPub = pub === "1";
-    box.classList.toggle("on", isPub);
-    box.replaceChildren(el("div", {}, el("h3", { text: isPub ? "Les chants sont visibles par les invités" : "Les chants sont masqués aux invités" }),
-      el("p", { class: "hint", text: isPub ? "L'onglet « Chants » apparaît sur le site." : "Vous seuls les voyez. Publiez-les quand ils sont prêts." })),
-      el("button", { class: "btn " + (isPub ? "" : "solid"), type: "button", text: isPub ? "Masquer aux invités" : "Publier les chants", onclick: async () => {
-        try { await store.setSetting("songs_public", isPub ? "0" : "1"); showToast(isPub ? "Chants masqués aux invités" : "Chants publiés"); applySongsGate(); } catch (e) { showToast(orgErr(e)); } } }));
+    const mk = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), x => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
+    const set = async (mode, newCode) => { try { await store.setSetting("songs_public", mode); if (newCode) await store.setSetting("songs_code", newCode); showToast("Enregistré"); applySongsGate(); } catch (e) { showToast(orgErr(e)); } };
+    const link = code ? location.origin + location.pathname + "?chorale=" + code + "#chants" : "";
+    box.classList.toggle("on", pub === "1");
+    const seg = el("div", { class: "gl-seg" }, ...[["0", "Masqués"], ["link", "Seulement avec un lien privé"], ["1", "Tout le monde"]].map(([m, l]) => el("button", { type: "button", class: "gl-sb" + (pub === m ? " on" : ""), style: "--c:#76773f", text: l, onclick: () => { if (pub === m) return; set(m, m === "link" && !code ? mk() : null); } })));
+    const info = pub === "1" ? "Les chants sont visibles par tous les invités (onglet « Chants »)."
+      : pub === "link" ? "Seules les personnes qui ont le lien privé voient l'onglet « Chants » (ex. la chorale). Envoyez-leur ce lien :"
+      : "Les chants sont masqués aux invités. Vous seuls les gérez ici.";
+    const kids = [el("div", {}, el("h3", { text: "Qui voit les chants sur le site ?" }), el("p", { class: "hint", text: info }), seg)];
+    if (pub === "link" && link) {
+      const inp = el("input", { type: "text", readonly: true, value: link, "aria-label": "Lien privé des chants", style: "flex:1;min-width:220px", onfocus: e => e.target.select() });
+      kids.push(el("div", { class: "songs-link" }, inp,
+        el("button", { type: "button", class: "btn small solid", text: "Copier le lien", onclick: async () => { try { await navigator.clipboard.writeText(link); showToast("Lien copié"); } catch { inp.select(); showToast("Sélectionné : faites Ctrl+C"); } } }),
+        el("button", { type: "button", class: "btn small", text: "Nouveau lien", title: "Les anciens liens ne marcheront plus", onclick: () => { if (window.confirm("Créer un nouveau lien ? L'ancien ne donnera plus accès aux chants.")) { try { localStorage.removeItem("songs_ok"); } catch {} set("link", mk()); } } })));
+      kids.push(el("p", { class: "hint", text: "Ce n'est pas un mot de passe : toute personne à qui le lien est transmis peut voir les chants. Pour les cacher de nouveau, passez sur « Masqués »." }));
+    }
+    box.replaceChildren(...kids);
   }
 }
 
