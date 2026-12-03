@@ -114,7 +114,7 @@
         }
         catch (err) { showMsg(msg, err && err.code === "PGRST202" ? "Réserver plusieurs places n'est pas encore activé. Réservez une place à la fois pour l'instant." : "Il ne reste plus assez de places ou la réservation a échoué. Réessayez.", "err"); load(); }
       });
-      extra.append(el("button", { class: "btn small solid", type: "button", text: Number(r.places) > 1 ? "Prendre une ou plusieurs places" : "Prendre la dernière place", onclick: () => { f.hidden = !f.hidden; if (!f.hidden) f.querySelector("input").focus(); } }), f);
+      extra.append(el("button", { class: "btn small solid", type: "button", text: Number(r.places) > 1 ? "Réserver une place" : "Réserver la dernière place", onclick: () => { f.hidden = !f.hidden; if (!f.hidden) f.querySelector("input").focus(); } }), f);
     }
     if (m && r.type === "offre") {
       const det = el("details", { class: "cv-pass" }, el("summary", { text: "Mes passagers" }));
@@ -135,9 +135,10 @@
     const generic = (r.sens === "aller" && f0 === "l'eglise" && t0 === "le domaine") || (r.sens === "retour" && f0 === "le domaine" && ["", "mon hebergement", "l'hebergement", "hebergement", "mon logement"].includes(t0));
     return el("article", { class: "cv-item" + (full ? " full" : "") + (r.type === "demande" ? " ask" : ""), "data-cvid": r.id },
       el("div", { class: "cv-top" }, el("span", { class: "cv-who" }, el("b", { text: r.prenom }), el("span", { class: "cv-kind", text: r.type === "demande" ? "cherche une place" : "propose" })), el("span", { class: "cv-badge", text: kind })),
-      generic ? "" : el("div", { class: "cv-route", role: "text", "aria-label": "Départ : " + rt.from + ". Arrivée : " + rt.to }, el("b", { text: rt.from }), el("span", { class: "ar", "aria-hidden": "true", text: "→" }), el("b", { text: rt.to })),
-      r.heure || r.note ? el("p", { class: "cv-line" }, r.heure ? "Vers " + r.heure : "", r.heure && r.note ? " · " : "", r.note ? el("i", { text: r.note }) : "") : "",
-      el("p", { class: "cv-contact", text: "Contact : " + ct }),
+      generic ? "" : el("div", { class: "cv-trk", role: "text", "aria-label": "Départ : " + rt.from + ". Arrivée : " + rt.to }, el("div", { class: "cv-st" }, el("i", { "aria-hidden": "true" }), el("span", { text: rt.from })), el("div", { class: "cv-st to" }, el("i", { "aria-hidden": "true" }), el("span", { text: rt.to }))),
+      r.heure ? el("p", { class: "cv-when" }, el("small", { text: "Départ" }), el("b", { text: r.heure })) : "",
+      r.note ? el("p", { class: "cv-note", text: r.note }) : "",
+      el("p", { class: "cv-tel", "aria-label": "Téléphone" }, ct),
       actions, extra, own);
   }
   const toast = t => { if (typeof showToast === "function") showToast(t); else alert(t); };
