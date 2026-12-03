@@ -17,7 +17,12 @@
     async list() {
       if (remote) {
         const { data, error } = await remote.from("covoiturage").select("id,created_at,type,sens,prenom,lieu,heure,places,contact,note").order("created_at", { ascending: false });
-        if (error) throw error; return data || [];
+        if (error) throw error;
+        const rows = data || [], codes = Object.values(mine());
+        if (codes.length) {   // mes propres annonces et, pour un conducteur, les demandes de son trajet (réservées par la base)
+          try { const r = await remote.rpc("covoit_prives", { p_codes: codes.slice(0, 50) }); if (!r.error) (r.data || []).forEach(x => { if (!rows.some(y => y.id === x.id)) rows.push(x); }); } catch {}
+        }
+        return rows;
       }
       return local.read("covoit");
     },
@@ -152,7 +157,7 @@
       host.append(title(SENS[filter]), el("p", { class: "cv-sub", text: SUBS[filter] }));
       if (offers.length) host.append(grid(offers)); else host.append(el("p", { class: "hint cv-empty", text: "Aucune place proposée pour ce trajet pour l'instant." }));
       if (mineAsk.length) host.append(title("Ma demande"), grid(mineAsk));
-      else host.append(el("p", { class: "cv-more" }, el("button", { class: "btn", type: "button", id: "cv-want", text: offers.length ? "Aucun ne me convient : prévenez-moi" : "Me faire contacter quand une place se libère", onclick: () => openForm("demande") })));
+      else host.append(el("p", { class: "cv-more" }, el("span", { class: "hint", text: "Rien ne vous convient ? Votre prénom et votre numéro seront visibles seulement des conducteurs de ce trajet : c'est eux qui vous appelleront." }), el("br"), el("button", { class: "btn", type: "button", id: "cv-want", text: offers.length ? "Aucun ne me convient : laisser mon numéro" : "Laisser mon numéro aux conducteurs", onclick: () => openForm("demande") })));
       return;
     }
     // propose / accueil : mes annonces, et pour un conducteur les personnes qui cherchent le même trajet
@@ -219,10 +224,10 @@
       }
     });
     let auto = { d: "", a: "" };
-    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "mon hôtel"], venir: ["Paris, Toulouse, Meaux…", "le mariage"], rentrer: ["le mariage", "Paris, Toulouse, Meaux…"] };
+    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "Hôtel Ibis Meaux, gîte à Lagny…"], venir: ["Paris, Toulouse, Meaux…", "le mariage"], rentrer: ["le mariage", "Paris, Toulouse, Meaux…"] };
     const syncSens = () => {
       const sv = sensSel.value, d = DEF[sv]; if (!d) return;
-      const hideD = sv === "aller" || sv === "retour" || sv === "rentrer", hideA = sv === "aller" || sv === "retour" || sv === "venir", noHeure = sv === "aller" || sv === "retour";
+      const hideD = sv === "aller" || sv === "retour" || sv === "rentrer", hideA = sv === "aller" || sv === "venir", noHeure = sv === "aller" || sv === "retour";
       if (hideD || !dep.value || dep.value === auto.d) dep.value = d[0];
       if (hideA || !arr.value || arr.value === auto.a) arr.value = d[1];
       auto = { d: d[0], a: d[1] };
@@ -230,7 +235,7 @@
       dep.required = !hideD; arr.required = !hideA;
       const hr = form.querySelector("[name=heure]"); if (hr) { hr.closest("label").hidden = noHeure; if (noHeure) hr.value = ""; }
       const ph = PH[sv]; dep.placeholder = "ex. " + ph[0]; arr.placeholder = "ex. " + ph[1];
-      dep.closest("label").firstChild.nodeValue = "Ville de départ"; arr.closest("label").firstChild.nodeValue = "Ville d'arrivée";
+      dep.closest("label").firstChild.nodeValue = "Ville de départ"; arr.closest("label").firstChild.nodeValue = sv === "retour" ? "Où est votre hébergement ? (nom ou ville)" : "Ville d'arrivée";
     };
     sensSel.addEventListener("change", syncSens);
     const placesIn = placesLbl.querySelector("input"); let lastOffre = null;
@@ -239,8 +244,9 @@
       placesLbl.firstChild.nodeValue = offre ? "Nombre de places" : "Nombre de personnes";
       if (lastOffre !== offre) { placesIn.value = offre ? "3" : "1"; lastOffre = offre; }
       sensSel.closest("label").hidden = !offre;
-      ft.textContent = offre ? "Je propose des places" : "Laissez votre numéro : un conducteur vous appellera";
-      sub.textContent = offre ? "Publier mon trajet" : "Me faire contacter";
+      ft.textContent = offre ? "Je propose des places" : "Laissez votre numéro : les conducteurs de ce trajet pourront vous appeler";
+      const okt = form.querySelector(".cv-ok span"); if (okt) okt.textContent = offre ? "J'accepte que mon prénom et mon numéro soient visibles par les invités sur cette page." : "J'accepte que mon prénom et mon numéro soient visibles uniquement par les conducteurs de ce trajet, qui pourront m'appeler.";
+      sub.textContent = offre ? "Publier mon trajet" : "Laisser mon numéro";
       syncSens();
     };
     typeSel.addEventListener("change", syncType); syncType();

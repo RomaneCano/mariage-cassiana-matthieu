@@ -697,4 +697,29 @@ create policy org_trips_admin on public.org_trips for all to authenticated using
 revoke all on public.org_trips from anon;
 grant select, insert, update, delete on public.org_trips to authenticated;
 alter table public.org_trip add column if not exists trip_id uuid references public.org_trips(id) on delete cascade;
+-- ============================================================
+-- 32. COVOITURAGE : les demandes (« je cherche une place ») ne sont plus publiques
+--     Seules les offres sont lisibles par tous. Une demande n'est lisible que par :
+--       - les mariés (admin),
+--       - son auteur (grâce à son code secret, stocké sur son appareil),
+--       - les conducteurs qui ont une offre sur le même trajet (idem, via leur code).
+-- ============================================================
+drop policy if exists covoit_select on public.covoiturage;
+create policy covoit_select on public.covoiturage for select using (type = 'offre' or public.is_admin());
+create or replace function public.covoit_prives(p_codes text[]) returns table (id uuid, created_at timestamptz, type text, sens text, prenom text, lieu text, heure text, places int, contact text, note text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_codes is null or coalesce(array_length(p_codes, 1), 0) = 0 or array_length(p_codes, 1) > 50 then return; end if;
+  return query
+  select c.id, c.created_at, c.type, c.sens, c.prenom, c.lieu, c.heure, c.places, c.contact, c.note
+  from public.covoiturage c
+  where c.edit_code = any(p_codes)
+     or (c.type = 'demande' and exists (
+          select 1 from public.covoiturage o
+          where o.type = 'offre' and o.edit_code = any(p_codes)
+            and (o.sens = c.sens or o.sens = 'both' and c.sens in ('aller','retour') or c.sens = 'both' and o.sens in ('aller','retour'))))
+  order by c.created_at desc;
+end $$;
+grant execute on function public.covoit_prives(text[]) to anon, authenticated;
+
 notify pgrst, 'reload schema';
