@@ -209,7 +209,7 @@
         const m = mine(); m[id] = edit_code; saveMine(m); try { localStorage.setItem("mariage:covoit-last", String(Date.now())); } catch {}
         form.reset(); closeForm(); syncType();
         toast(type === "offre" ? "Annonce publiée. Merci !" : "C'est noté. Un conducteur pourra vous appeler.");
-        try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL && /\.github\.io$|^carewaytransport/.test(location.hostname)) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "" }) }).catch(() => {}); } catch {}   // prévient les mariés par e-mail
+        try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL && /\.github\.io$/.test(location.hostname)) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "" }) }).catch(() => {}); } catch {}   // prévient les mariés par e-mail
         if (type === "demande") { mode = "cherche"; filter = sens; trips.hidden = false; } else { mode = "propose"; trips.hidden = true; }
         refreshT(); await load();
         const c = document.querySelector('[data-cvid="' + id + '"]');
