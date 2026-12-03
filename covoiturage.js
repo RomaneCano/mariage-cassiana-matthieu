@@ -54,6 +54,9 @@
     }
   };
 
+  function notifyCouple(payload) {   // prévient les mariés par e-mail (uniquement depuis le vrai site)
+    try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL && /\.github\.io$/.test(location.hostname)) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", ...payload }) }).catch(() => {}); } catch {}
+  }
   const clean = s => String(s || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
   const digits = s => String(s || "").replace(/[^\d+]/g, "");
   function waLink(tel) {
@@ -86,7 +89,7 @@
     const own = el("div", { class: "cv-own" });
     if (m && r.type === "offre") own.append(
       el("button", { class: "btn small", type: "button", text: full ? "Il reste des places" : "Complet", onclick: async () => { try { await api.places(r.id, m, full ? 1 : 0); load(); } catch { toast("Action impossible pour le moment."); } } }));
-    if (m || isAdm) own.append(el("button", { class: "btn small danger", type: "button", text: m ? "Retirer mon annonce" : "Supprimer", onclick: async () => { try { await api.remove(r.id, m, !m && isAdm); const mm = mine(); delete mm[r.id]; saveMine(mm); load(); } catch { toast("Suppression impossible pour le moment."); } } }));
+    if (m || isAdm) own.append(el("button", { class: "btn small danger", type: "button", text: m ? "Retirer mon annonce" : "Supprimer", onclick: async () => { try { const concerned = m ? suggestFor(r).slice(0, 6).map(x => ({ prenom: x.prenom, contact: x.contact, lieu: x.lieu, places: x.places, heure: x.heure || "" })) : []; await api.remove(r.id, m, !m && isAdm); const mm = mine(); delete mm[r.id]; saveMine(mm); if (m) notifyCouple({ event: "retrait", type: r.type, sens: r.sens, prenom: r.prenom, contact: r.contact, lieu: r.lieu, heure: r.heure || "", places: r.places, note: r.note || "", matches: concerned }); load(); } catch { toast("Suppression impossible pour le moment."); } } }));
     const extra = el("div", { class: "cv-extra" });
     if (r.type === "offre" && !full && !m) {
       let dlg = null; const closeDlg = () => { if (dlg) { try { dlg.close(); } catch {} dlg.remove(); dlg = null; } };
@@ -240,7 +243,7 @@
         refreshT(); await load();
         const same = x => x.id !== id && (x.sens === sens || x.sens === "both" || sens === "both");
         const matches = list.filter(x => same(x) && (type === "offre" ? x.type === "demande" : x.type === "offre" && Number(x.places) > 0)).slice(0, 6).map(x => ({ prenom: x.prenom, contact: x.contact, lieu: x.lieu, places: x.places, heure: x.heure || "", type: x.type }));
-        try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL && /\.github\.io$/.test(location.hostname)) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "", matches }) }).catch(() => {}); } catch {}   // prévient les mariés par e-mail, avec les correspondances trouvées
+        notifyCouple({ type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "", matches });   // prévient les mariés par e-mail, avec les correspondances trouvées
         const c = document.querySelector('[data-cvid="' + id + '"]');
         if (c) { c.classList.add("cv-new"); c.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => c.classList.remove("cv-new"), 4000); }
       } catch (err) {
