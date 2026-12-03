@@ -97,7 +97,16 @@
         if (!isPhone(co) && !isMail(co)) return showMsg(msg, "Le contact doit être un numéro de téléphone ou une adresse e-mail valide.", "err");
         if (!d.get("ok")) return showMsg(msg, "Cochez la case pour confirmer.", "err");
         const nb = Math.max(1, parseInt(d.get("nb"), 10) || 1);
-        try { await api.take(r.id, pr, co, nb); toast((nb > 1 ? nb + " places réservées. " : "Place réservée. ") + r.prenom + " a bien reçu vos coordonnées. Vous pouvez aussi la contacter."); load(); }
+        try {
+          await api.take(r.id, pr, co, nb); toast(nb > 1 ? nb + " places réservées." : "Place réservée.");
+          // prévenir le conducteur : message déjà écrit, à envoyer d'un geste depuis son propre téléphone
+          const txt = "Bonjour " + r.prenom + ", c'est " + pr + ". Je viens de réserver " + (nb > 1 ? nb + " places" : "une place") + " dans votre voiture pour le mariage de Cassiana et Matthieu (" + (r.lieu || "").replace(/ → /g, " vers ") + "). Voici mon contact : " + co + ". À bientôt !";
+          const ct0 = String(r.contact || ""), ok = el("div", { class: "cv-notify" }, el("p", { class: "cv-notify-t", text: "C'est réservé. Pour que " + r.prenom + " soit sûr(e) de le savoir, envoyez-lui un petit message :" }));
+          const row = el("div", { class: "cv-actions" });
+          if (isPhone(ct0)) { row.append(el("a", { class: "btn small solid", href: "sms:" + digits(ct0) + "?&body=" + encodeURIComponent(txt), text: "Prévenir " + r.prenom + " par SMS" })); const w = waLink(ct0); if (w) row.append(el("a", { class: "btn small", href: w + (w.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(txt), target: "_blank", rel: "noopener", text: "WhatsApp" })); }
+          if (isMail(ct0)) row.append(el("a", { class: "btn small solid", href: "mailto:" + ct0.trim() + "?subject=" + encodeURIComponent("Place réservée dans votre voiture") + "&body=" + encodeURIComponent(txt), text: "Prévenir " + r.prenom + " par e-mail" }));
+          if (row.children.length) { ok.append(row); f.replaceChildren(ok); f.hidden = false; setTimeout(() => load(), 20000); } else load();
+        }
         catch (err) { showMsg(msg, err && err.code === "PGRST202" ? "Réserver plusieurs places n'est pas encore activé. Réservez une place à la fois pour l'instant." : "Il ne reste plus assez de places ou la réservation a échoué. Réessayez.", "err"); load(); }
       });
       extra.append(el("button", { class: "btn small solid", type: "button", text: Number(r.places) > 1 ? "Prendre une ou plusieurs places" : "Prendre la dernière place", onclick: () => { f.hidden = !f.hidden; if (!f.hidden) f.querySelector("input").focus(); } }), f);
