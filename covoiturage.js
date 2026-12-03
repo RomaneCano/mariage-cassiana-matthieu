@@ -214,9 +214,11 @@
         const m = mine(); m[id] = edit_code; saveMine(m); try { localStorage.setItem("mariage:covoit-last", String(Date.now())); } catch {}
         form.reset(); closeForm(); syncType();
         toast(type === "offre" ? "Annonce publiée. Merci !" : "C'est noté. Un conducteur pourra vous appeler.");
-        try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL && /\.github\.io$/.test(location.hostname)) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "" }) }).catch(() => {}); } catch {}   // prévient les mariés par e-mail
         if (type === "demande") { mode = "cherche"; filter = sens; trips.hidden = false; } else { mode = "propose"; trips.hidden = true; }
         refreshT(); await load();
+        const same = x => x.id !== id && (x.sens === sens || x.sens === "both" || sens === "both");
+        const matches = list.filter(x => same(x) && (type === "offre" ? x.type === "demande" : x.type === "offre" && Number(x.places) > 0)).slice(0, 6).map(x => ({ prenom: x.prenom, contact: x.contact, lieu: x.lieu, places: x.places, heure: x.heure || "", type: x.type }));
+        try { if (typeof CONFIG !== "undefined" && CONFIG.APPS_SCRIPT_URL && /\.github\.io$/.test(location.hostname)) fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "covoit", type, sens, prenom, contact, lieu, heure: heure || "", places, note: note || "", matches }) }).catch(() => {}); } catch {}   // prévient les mariés par e-mail, avec les correspondances trouvées
         const c = document.querySelector('[data-cvid="' + id + '"]');
         if (c) { c.classList.add("cv-new"); c.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => c.classList.remove("cv-new"), 4000); }
       } catch (err) {
@@ -224,7 +226,7 @@
       }
     });
     let auto = { d: "", a: "" };
-    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "Hôtel Ibis Meaux, gîte à Lagny…"], venir: ["Paris, Toulouse, Meaux…", "le mariage"], rentrer: ["le mariage", "Paris, Toulouse, Meaux…"] };
+    const PH = { aller: ["l'église", "le domaine"], retour: ["le domaine", "Hôtel Ibis Meaux"], venir: ["Paris, Toulouse, Meaux…", "le mariage"], rentrer: ["le mariage", "Paris, Toulouse, Meaux…"] };
     const syncSens = () => {
       const sv = sensSel.value, d = DEF[sv]; if (!d) return;
       const hideD = sv === "aller" || sv === "retour" || sv === "rentrer", hideA = sv === "aller" || sv === "venir", noHeure = sv === "aller" || sv === "retour";
@@ -234,14 +236,15 @@
       dep.closest("label").hidden = hideD; arr.closest("label").hidden = hideA;
       dep.required = !hideD; arr.required = !hideA;
       const hr = form.querySelector("[name=heure]"); if (hr) { hr.closest("label").hidden = noHeure; if (noHeure) hr.value = ""; }
+      requestAnimationFrame(() => { const hs = [...form.querySelectorAll("label:not(.full):not(.cv-ok)")].filter(l => !l.hidden); hs.forEach(l => l.classList.remove("span2")); if (hs.length % 2) hs[hs.length - 1].classList.add("span2"); });
       const ph = PH[sv]; dep.placeholder = "ex. " + ph[0]; arr.placeholder = "ex. " + ph[1];
-      dep.closest("label").firstChild.nodeValue = "Ville de départ"; arr.closest("label").firstChild.nodeValue = sv === "retour" ? "Où est votre hébergement ? (nom ou ville)" : "Ville d'arrivée";
+      dep.closest("label").firstChild.nodeValue = "Ville de départ"; arr.closest("label").firstChild.nodeValue = sv === "retour" ? "Votre hébergement" : "Ville d'arrivée";
     };
     sensSel.addEventListener("change", syncSens);
     const placesIn = placesLbl.querySelector("input"); let lastOffre = null;
     const syncType = () => {
       const offre = typeSel.value === "offre";
-      placesLbl.firstChild.nodeValue = offre ? "Nombre de places" : "Nombre de personnes";
+      placesLbl.firstChild.nodeValue = offre ? "Places" : "Personnes";
       if (lastOffre !== offre) { placesIn.value = offre ? "3" : "1"; lastOffre = offre; }
       sensSel.closest("label").hidden = !offre;
       ft.textContent = offre ? "Je propose des places" : "Laissez votre numéro : les conducteurs de ce trajet pourront vous appeler";
