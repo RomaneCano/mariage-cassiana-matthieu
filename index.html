@@ -1279,6 +1279,21 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 .cv-tel{margin:0;font-size:1.1rem;font-weight:700;letter-spacing:.02em}
 .cv-actions .btn,.cv-extra>.btn{min-height:44px}
 .cv-extra>.btn{width:100%}
+/* places disponibles + fenêtre de réservation */
+.cv-places{display:flex;align-items:baseline;gap:8px;margin:0}
+.cv-places b{font-size:2.1rem;line-height:1;color:var(--olive)}
+.cv-places span{font-size:1.05rem;font-weight:700;color:var(--olive)}
+.cv-modal{border:0;border-radius:20px;padding:26px 24px 22px;width:min(440px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;background:var(--paper);color:var(--olive);box-shadow:0 24px 60px rgba(40,40,10,.35)}
+.cv-modal::backdrop{background:rgba(40,40,20,.5)}
+.cv-modal .cv-take{display:grid;gap:14px;background:transparent;padding:0}
+.cv-modal .cv-mt{margin:0;font-family:"Parisienne",cursive;font-weight:400;font-size:2rem;text-align:center;line-height:1.2}
+.cv-modal .cv-mr{margin:0;text-align:center;padding:8px 10px;border-radius:10px;background:var(--paper-2);font-size:.95rem;overflow-wrap:anywhere}
+.cv-modal .cv-take label{display:grid;gap:5px;font-size:.85rem;font-weight:700}
+.cv-modal .cv-take input:not([type=checkbox]),.cv-modal .cv-take select{min-height:46px!important;height:46px;font-size:1rem!important;padding:6px 12px!important;width:100%;box-sizing:border-box}
+.cv-modal .cv-take .cv-ok{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:.88rem}
+.cv-modal .cv-take .cv-ok input{width:auto;min-height:0;height:auto;margin-top:3px}
+.cv-modal .cv-take .btn{min-height:48px;font-size:1rem}
+.cv-x{position:absolute;top:8px;right:12px;border:0;background:transparent;font-size:1.9rem;line-height:1;color:var(--olive);cursor:pointer;padding:4px 8px}
 /* Chronologie : flèches nettes */
 .rt-link{display:grid!important;grid-template-columns:84px 44px minmax(0,1fr)!important;height:30px!important;grid-template-rows:none!important}
 .rt-link .rt-ar{grid-column:2;justify-self:center;position:relative;width:2px;height:100%;background:#cfc7ad}
@@ -3193,6 +3208,6 @@ window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.ad
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
 <script src="organisation.js?v=202612031104"></script>
-<script src="covoiturage.js?v=202612031250"></script>
+<script src="covoiturage.js?v=202612031251"></script>
 </body>
 </html>

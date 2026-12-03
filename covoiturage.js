@@ -89,7 +89,10 @@
     if (m || isAdm) own.append(el("button", { class: "btn small danger", type: "button", text: m ? "Retirer mon annonce" : "Supprimer", onclick: async () => { try { await api.remove(r.id, m, !m && isAdm); const mm = mine(); delete mm[r.id]; saveMine(mm); load(); } catch { toast("Suppression impossible pour le moment."); } } }));
     const extra = el("div", { class: "cv-extra" });
     if (r.type === "offre" && !full && !m) {
-      const f = el("form", { class: "cv-take", hidden: true, novalidate: true },
+      let dlg = null; const closeDlg = () => { if (dlg) { try { dlg.close(); } catch {} dlg.remove(); dlg = null; } };
+      const rt0 = route(r), recap = (rt0.from && rt0.to ? rt0.from + " → " + rt0.to : SENS[r.sens] || "") + (r.heure ? " · départ " + r.heure : "");
+      const f = el("form", { class: "cv-take", novalidate: true },
+        el("h3", { class: "cv-mt", text: "Réserver chez " + r.prenom }), el("p", { class: "cv-mr", text: recap }),
         el("label", {}, el("span", { text: "Votre prénom" }), el("input", { name: "prenom", maxlength: "40", autocomplete: "given-name", required: true })),
         el("label", {}, el("span", { text: "Votre numéro de téléphone" }), el("input", { name: "contact", type: "tel", inputmode: "tel", maxlength: "30", placeholder: "06 12 34 56 78", autocomplete: "tel", required: true })),
         Number(r.places) > 1 ? el("label", {}, el("span", { text: "Nombre de places à réserver" }), el("select", { name: "nb" }, ...Array.from({ length: Math.min(8, Number(r.places)) }, (_, i) => el("option", { value: String(i + 1), text: i === 0 ? "1 place (moi seul)" : (i + 1) + " places (moi + " + i + " autre" + (i > 1 ? "s" : "") + ")" })))) : "",
@@ -110,11 +113,15 @@
           const row = el("div", { class: "cv-actions" });
           if (isPhone(ct0)) { row.append(el("a", { class: "btn small solid", href: "sms:" + digits(ct0) + "?&body=" + encodeURIComponent(txt), text: "Prévenir " + r.prenom + " par SMS" })); const w = waLink(ct0); if (w) row.append(el("a", { class: "btn small", href: w + (w.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(txt), target: "_blank", rel: "noopener", text: "WhatsApp" })); }
           if (isMail(ct0)) row.append(el("a", { class: "btn small solid", href: "mailto:" + ct0.trim() + "?subject=" + encodeURIComponent("Place réservée dans votre voiture") + "&body=" + encodeURIComponent(txt), text: "Prévenir " + r.prenom + " par e-mail" }));
-          if (row.children.length) { ok.append(row); f.replaceChildren(ok); f.hidden = false; setTimeout(() => load(), 20000); } else load();
+          load(); if (row.children.length) { ok.append(row, el("button", { class: "btn small", type: "button", text: "Fermer", onclick: closeDlg })); f.replaceChildren(ok); } else closeDlg();
         }
         catch (err) { showMsg(msg, err && err.code === "PGRST202" ? "Réserver plusieurs places n'est pas encore activé. Réservez une place à la fois pour l'instant." : "Il ne reste plus assez de places ou la réservation a échoué. Réessayez.", "err"); load(); }
       });
-      extra.append(el("button", { class: "btn small solid", type: "button", text: Number(r.places) > 1 ? "Réserver une place" : "Réserver la dernière place", onclick: () => { f.hidden = !f.hidden; if (!f.hidden) f.querySelector("input").focus(); } }), f);
+      extra.append(el("button", { class: "btn small solid", type: "button", text: Number(r.places) > 1 ? "Réserver une place" : "Réserver la dernière place", onclick: () => {
+        closeDlg(); dlg = el("dialog", { class: "cv-modal", "aria-label": "Réserver une place" }, el("button", { type: "button", class: "cv-x", "aria-label": "Fermer", text: "×", onclick: closeDlg }), f);
+        dlg.addEventListener("click", e => { if (e.target === dlg) closeDlg(); }); dlg.addEventListener("close", () => { if (dlg) { dlg.remove(); dlg = null; } });
+        document.body.append(dlg); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); const i0 = f.querySelector("input"); if (i0) i0.focus();
+      } }));
     }
     if (m && r.type === "offre") {
       const det = el("details", { class: "cv-pass" }, el("summary", { text: "Mes passagers" }));
@@ -134,7 +141,8 @@
     const f0 = nzr(rt.from), t0 = nzr(rt.to);
     const generic = (r.sens === "aller" && f0 === "l'eglise" && t0 === "le domaine") || (r.sens === "retour" && f0 === "le domaine" && ["", "mon hebergement", "l'hebergement", "hebergement", "mon logement"].includes(t0));
     return el("article", { class: "cv-item" + (full ? " full" : "") + (r.type === "demande" ? " ask" : ""), "data-cvid": r.id },
-      el("div", { class: "cv-top" }, el("span", { class: "cv-who" }, el("b", { text: r.prenom }), el("span", { class: "cv-kind", text: r.type === "demande" ? "cherche une place" : "propose" })), el("span", { class: "cv-badge", text: kind })),
+      el("div", { class: "cv-top" }, el("span", { class: "cv-who" }, el("b", { text: r.prenom }), el("span", { class: "cv-kind", text: r.type === "demande" ? "cherche une place" : "propose" })), r.type === "offre" && !full ? "" : el("span", { class: "cv-badge", text: kind })),
+      r.type === "offre" && !full ? el("div", { class: "cv-places" }, el("b", { text: String(r.places) }), el("span", { text: Number(r.places) > 1 ? "places disponibles" : "place disponible" })) : "",
       generic ? "" : el("div", { class: "cv-trk", role: "text", "aria-label": "Départ : " + rt.from + ". Arrivée : " + rt.to }, el("div", { class: "cv-st" }, el("i", { "aria-hidden": "true" }), el("span", { text: rt.from })), el("div", { class: "cv-st to" }, el("i", { "aria-hidden": "true" }), el("span", { text: rt.to }))),
       r.heure ? el("p", { class: "cv-when" }, el("small", { text: "Départ" }), el("b", { text: r.heure })) : "",
       r.note ? el("p", { class: "cv-note", text: r.note }) : "",
