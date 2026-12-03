@@ -878,6 +878,19 @@ function renderWhenIdle(key) {
   act.addEventListener("blur", () => { act._idle = false; setTimeout(() => { if (orgState.key === key) renderWhenIdle(key); }, 250); }, { once: true });
 }
 let orgBusy = 0, orgY = 0;
+/* Notes et longs textes : enregistrement automatique pendant la frappe (plus besoin de cliquer ailleurs),
+   et dernier envoi si l'on quitte l'onglet ou la page avec du texte non encore enregistré */
+(function () {
+  const NOTE = /^(Notes|Règles|Comment faire|Pièces|Message)/i, timers = new WeakMap();
+  const isNote = t => t && t.tagName === "TEXTAREA" && NOTE.test(t.getAttribute("aria-label") || "") && t.closest("#org-body");
+  const flush = t => { const id = timers.get(t); if (id) { clearTimeout(id); timers.delete(t); } if (t.isConnected && t._saved !== t.value) { t._saved = t.value; t.dispatchEvent(new Event("change", { bubbles: true })); } };
+  document.addEventListener("focusin", e => { if (isNote(e.target) && e.target._saved === undefined) e.target._saved = e.target.value; });
+  document.addEventListener("input", e => { const t = e.target; if (!isNote(t)) return; clearTimeout(timers.get(t)); timers.set(t, setTimeout(() => flush(t), 900)); });
+  document.addEventListener("focusout", e => { const t = e.target; if (isNote(t)) { const id = timers.get(t); if (id) { clearTimeout(id); timers.delete(t); } t._saved = t.value; } });
+  const flushActive = () => { const t = document.activeElement; if (isNote(t)) flush(t); };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushActive(); });
+  window.addEventListener("pagehide", flushActive);
+})();
 async function renderOrg(key) {
   const keep = key === lastOrgKey, host = $("#org-body"); lastOrgKey = key;
   if (!orgBusy) orgY = window.scrollY;            // position d'origine, mémorisée une seule fois même si plusieurs redessins se chevauchent
