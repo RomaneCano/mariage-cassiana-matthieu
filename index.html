@@ -1254,6 +1254,12 @@ button.gb-tile{border:0;cursor:pointer;font:inherit;font-weight:700}button.gb-ti
 .cv-form .btn{min-height:46px}
 @media(max-width:480px){.cv-form{grid-template-columns:1fr!important}}
 .cv-suggest{margin:0 0 18px;padding:14px;border:1.5px solid var(--olive);border-radius:16px;background:var(--paper-2)}
+.rm-copy{margin:0 0 14px;display:grid;gap:12px}.rm-copy h4{margin:0}
+.rm-copy-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.rm-copy-l{display:grid;gap:2px;max-height:260px;overflow:auto}
+.rm-copy-t{margin:0 0 6px;font-weight:700;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.rm-copy-i{display:flex;gap:8px;align-items:flex-start;font-weight:400;font-size:.92rem;padding:3px 0}.rm-copy-i input{width:auto;min-height:0;margin-top:3px}
+@media(max-width:640px){.rm-copy-g{grid-template-columns:1fr}}
 /* Chronologie : flèches nettes */
 .rt-link{display:grid!important;grid-template-columns:84px 44px minmax(0,1fr)!important;height:30px!important;grid-template-rows:none!important}
 .rt-link .rt-ar{grid-column:2;justify-self:center;position:relative;width:2px;height:100%;background:#cfc7ad}
@@ -3167,7 +3173,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202612030919"></script>
+<script src="organisation.js?v=202612031058"></script>
 <script src="covoiturage.js?v=202612031027"></script>
 </body>
 </html>

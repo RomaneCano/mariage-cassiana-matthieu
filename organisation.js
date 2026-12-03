@@ -1475,7 +1475,40 @@ function roadmapPanel(ctx) {
     el("button", { type: "button", class: "plan-tab plan-add", title: "Nouvelle feuille de route", "aria-label": "Nouvelle feuille de route", onclick: async () => { try { const used = new Set(list.map(x => x.name)); let n = list.length + 1; while (used.has("Feuille " + n)) n++; const [row] = await orgStore.insert("org_roadmaps", { name: "Feuille " + n, kind: "guest", status: "À faire", sent: false }); await rmCopySteps(stepsOf(null), row.id, false); orgState.rmList = false; showToast("Nouvelle feuille créée : choisissez l'invité en haut."); go(row.id); } catch (e) { showToast(orgErr(e)); } } }, uic("plus", 16)));
   const listBtn = list.length ? el("button", { type: "button", class: "ibtn" + (orgState.rmList ? " on" : ""), title: "Vue d'ensemble : avancement et envoi de toutes les feuilles", "aria-label": "Vue d'ensemble des feuilles de route", onclick: () => { orgState.rmList = !orgState.rmList; if (orgState.rmList) orgState.rmId = null; renderOrg("timeline"); } }, uic("liste", 18)) : "";
   const posterBtn = el("button", { type: "button", class: "ibtn" + (orgState.rmPoster ? " on" : ""), title: orgState.rmPoster ? "Revenir à la liste des étapes" : "Voir en affiche (aperçu visuel, comme sur papier)", "aria-label": "Aperçu en affiche", onclick: () => { orgState.rmPoster = !orgState.rmPoster; renderOrg("timeline"); } }, uic("photo", 18));
-  wrap.append(el("div", { class: "rm-bar" }, tabs, posterBtn, listBtn));
+  const curId = rm ? rm.id : null, curSteps = stepsOf(curId).slice().sort((x, y) => String(x.time || "").localeCompare(String(y.time || "")));
+  const copyBtn = el("button", { type: "button", class: "ibtn" + (orgState.rmCopy ? " on" : ""), title: "Copier des étapes vers d'autres feuilles (ou vers le déroulé général)", "aria-label": "Copier des étapes", onclick: () => { orgState.rmCopy = orgState.rmCopy ? null : { sel: null, dest: [] }; renderOrg("timeline"); } }, uic("copie", 18));
+  wrap.append(el("div", { class: "rm-bar" }, tabs, posterBtn, copyBtn, listBtn));
+  if (orgState.rmCopy) {   // copier / coller des étapes d'une feuille vers une ou plusieurs autres
+    const cp = orgState.rmCopy; if (!cp.sel) cp.sel = curSteps.map(r => r.id); if (cp.from !== curId) { cp.from = curId; cp.sel = curSteps.map(r => r.id); cp.dest = []; }
+    const dests = [{ id: null, label: "Déroulé général" }, ...profs.map(r => ({ id: r.id, label: r.name + " (modèle)" })), ...gsheets.map(r => ({ id: r.id, label: nm(r) }))].filter(d => d.id !== curId);
+    const box = el("div", { class: "card rm-copy" }, el("h4", { text: "Copier des étapes de « " + (rm ? nm(rm) : "Déroulé général") + " »" }));
+    const lst = el("div", { class: "rm-copy-l" });
+    if (!curSteps.length) lst.append(el("p", { class: "hint", text: "Cette feuille n'a encore aucune étape." }));
+    const chk = (checked, fn, label) => { const i = el("input", { type: "checkbox" }); i.checked = checked; i.addEventListener("change", () => fn(i.checked)); return el("label", { class: "rm-copy-i" }, i, el("span", { text: label })); };
+    const upBtn = () => go2.textContent = "Copier " + cp.sel.length + " étape" + (cp.sel.length > 1 ? "s" : "") + " vers " + cp.dest.length + " feuille" + (cp.dest.length > 1 ? "s" : "");
+    const allBox = curSteps.length > 1 ? chk(cp.sel.length === curSteps.length, v => { cp.sel = v ? curSteps.map(r => r.id) : []; lst.querySelectorAll("input").forEach(i => { i.checked = v; }); upBtn(); }, "Tout sélectionner") : "";
+    const sCol = el("div", {}, el("p", { class: "rm-copy-t", text: "Étapes à copier" }), allBox, lst);
+    curSteps.forEach(r => lst.append(chk(cp.sel.includes(r.id), v => { cp.sel = v ? [...cp.sel, r.id] : cp.sel.filter(x => x !== r.id); upBtn(); }, (r.time ? String(r.time).slice(0, 5) + "  " : "") + (r.title || ""))));
+    const dCol = el("div", {}, el("p", { class: "rm-copy-t", text: "Copier vers" }), ...dests.map(d => chk(cp.dest.includes(d.id || "__gen"), v => { const k = d.id || "__gen"; cp.dest = v ? [...cp.dest, k] : cp.dest.filter(x => x !== k); upBtn(); }, d.label)));
+    const go2 = el("button", { type: "button", class: "btn solid", onclick: async () => {
+      if (!cp.sel.length || !cp.dest.length) { showToast("Choisissez au moins une étape et une feuille de destination."); return; }
+      go2.disabled = true; let added = 0, skipped = 0;
+      try {
+        const src = curSteps.filter(r => cp.sel.includes(r.id));
+        for (const k of cp.dest) {
+          const toId = k === "__gen" ? null : k, have = new Set(stepsOf(toId).map(r => String(r.time || "").slice(0, 5) + "|" + String(r.title || "").trim().toLowerCase()));
+          const fresh = src.filter(r => !have.has(String(r.time || "").slice(0, 5) + "|" + String(r.title || "").trim().toLowerCase()));
+          skipped += src.length - fresh.length;
+          if (fresh.length) await orgStore.insert("org_timeline", fresh.map(r => ({ time: r.time, end_time: r.end_time || null, title: r.title, kind: r.kind || null, place: r.place || null, who: r.who || null, notes: r.notes || null, game: r.game || null, roadmap_id: toId })));
+          added += fresh.length;
+        }
+        orgState.rmCopy = null; showToast(added + " étape" + (added > 1 ? "s" : "") + " copiée" + (added > 1 ? "s" : "") + (skipped ? " (" + skipped + " déjà présente" + (skipped > 1 ? "s" : "") + ", ignorée" + (skipped > 1 ? "s" : "") + ")" : "") + "."); renderOrg("timeline");
+      } catch (e) { go2.disabled = false; showToast(orgErr(e)); }
+    } }, "");
+    upBtn();
+    box.append(el("div", { class: "rm-copy-g" }, sCol, dCol), el("div", { class: "rm-act" }, go2, el("button", { type: "button", class: "btn small", text: "Annuler", onclick: () => { orgState.rmCopy = null; renderOrg("timeline"); } })));
+    wrap.append(box);
+  }
 
   // création
   if (orgState.rmCreate) {
