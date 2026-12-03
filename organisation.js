@@ -2578,6 +2578,26 @@ function stepLightbox(d) { if (!galleryPhotos.length) return; openLightbox((lbIn
 function closeLightbox() { const lb = $("#lightbox"); if (lb) lb.classList.remove("open"); document.body.classList.remove("lb-open"); }
 document.addEventListener("keydown", e => { const lb = $("#lightbox"); if (!lb || !lb.classList.contains("open")) return; if (e.key === "Escape") closeLightbox(); if (e.key === "ArrowLeft") stepLightbox(-1); if (e.key === "ArrowRight") stepLightbox(1); });
 
+/* Chants : masqués aux invités tant que les mariés ne les ont pas publiés (visibles pour eux dans tous les cas) */
+async function applySongsGate() {
+  if (!remote) return;
+  let pub = "0", admin = false;
+  try { pub = await store.getSetting("songs_public"); } catch {}
+  try { const { data } = await remote.auth.getSession(); if (data && data.session) { const r = await remote.rpc("is_admin"); admin = r.data === true; } } catch {}
+  const show = pub === "1" || admin;
+  document.body.classList.toggle("no-songs", !show);
+  if (!show && location.hash === "#chants") location.hash = "#accueil";
+  const box = $("#songs-pub");
+  if (box) {
+    const isPub = pub === "1";
+    box.classList.toggle("on", isPub);
+    box.replaceChildren(el("div", {}, el("h3", { text: isPub ? "Les chants sont visibles par les invités" : "Les chants sont masqués aux invités" }),
+      el("p", { class: "hint", text: isPub ? "L'onglet « Chants » apparaît sur le site." : "Vous seuls les voyez. Publiez-les quand ils sont prêts." })),
+      el("button", { class: "btn " + (isPub ? "" : "solid"), type: "button", text: isPub ? "Masquer aux invités" : "Publier les chants", onclick: async () => {
+        try { await store.setSetting("songs_public", isPub ? "0" : "1"); showToast(isPub ? "Chants masqués aux invités" : "Chants publiés"); applySongsGate(); } catch (e) { showToast(orgErr(e)); } } }));
+  }
+}
+
 /* Après le mariage : l'onglet Photos remplace les onglets pratiques */
 async function applyPostWedding() {
   if (!remote) return;
@@ -2916,6 +2936,7 @@ function adminExtraRefresh() { seedFromSheet(); buildAdminShell(); const pc = $(
 
 buildAdminShell();
 applyPostWedding();
+applySongsGate();
 if (!$("#admin-panel").hidden) adminExtraRefresh(); // l'espace s'est ouvert avant le chargement de ce fichier
 
 

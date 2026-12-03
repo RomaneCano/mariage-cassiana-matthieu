@@ -19,5 +19,5 @@ notify pgrst, 'reload schema';
 -- Les notes, le budget, les liens privés (ex. Google Sheet) ne sont plus lisibles que par les mariés connectés.
 drop policy if exists settings_read on settings;
 create policy settings_read on settings for select to anon, authenticated
-  using (key in ('photos_public','photos_link','faq_order','faq_edits','cagnotte_url') or is_admin());
+  using (key in ('photos_public','photos_link','songs_public','faq_order','faq_edits','cagnotte_url') or is_admin());
 notify pgrst, 'reload schema';

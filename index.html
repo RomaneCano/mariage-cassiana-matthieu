@@ -403,6 +403,7 @@ details[open]>.org-sum-row::before{transform:translateY(-50%) rotate(90deg)}
 .org-table.guests tr.p-OUI select[aria-label="Présence"]{background:#cfdcb4}.org-table.guests tr.p-NON select[aria-label="Présence"]{background:#e9cfc6}.org-table.guests tr.p-ATT select[aria-label="Présence"]{background:#efe2b9}
 #panel-connexion.wide .org-table.guests td:nth-child(2){width:auto;min-width:0}#panel-connexion.wide .org-table.guests th:nth-child(1),#panel-connexion.wide .org-table.guests th{white-space:nowrap}
 body.post .pre{display:none}
+body.no-songs #nav-chants{display:none!important}
 #panel-connexion.wide .org-table.guests select[aria-label="Présence"],#panel-connexion.wide .org-table.guests select[aria-label="Invitation"]{min-width:124px}
 .build-label{opacity:.55;font-size:.74rem;white-space:nowrap}
 .admin-bar-right{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
@@ -1666,7 +1667,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
       <li class="pre"><a href="#infos">S'y rendre</a></li>
       <li class="pre"><a href="#logement">Logement</a></li>
       <li class="pre"><a href="#tenue">Dress code</a></li>
-      <li class="pre"><a href="#chants">Chants</a></li>
+      <li class="pre" id="nav-chants"><a href="#chants">Chants</a></li>
       <li class="pre"><a href="#covoiturage">Covoiturage</a></li>
       <li id="nav-photos" hidden><a href="#photos">Photos</a></li>
       <li><a href="#faq">Questions</a></li>
@@ -1920,6 +1921,7 @@ details[open] > :not(summary){animation:unfold .45s ease-out backwards}
 
         <div id="tab-so" hidden>
           <h3 class="cat">Chants de la messe</h3>
+          <div class="card pub-card" id="songs-pub"></div>
           <button type="button" class="org-fab site-fab" data-pop="song-form" title="Ajouter un chant" aria-label="Ajouter un chant">+</button>
           <form class="card pop-form" id="song-form" novalidate hidden>
             <h3>Ajouter un chant</h3>
@@ -2511,6 +2513,7 @@ function route(){
   const h = location.hash.slice(1);
   if (h === "connexion" || h === "admin" || h.startsWith("access_token") || h.includes("type=")) { showPanel("connexion"); renderConnexion(); return; }
   if (h === "photos" && !document.body.classList.contains("post")) { showPanel("accueil"); return; }
+  if (h === "chants" && document.body.classList.contains("no-songs")) { showPanel("accueil"); return; }
   if (h === "presence") {
     showPanel("faq");
     const d = $("#q-presence"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); }
@@ -3139,7 +3142,7 @@ Promise.all([store.listFaqExtra().then(l => { state.faqExtra = l; }).catch(() =>
 setAuthMode("login");
 refreshEditorAccess();
 if (remote) remote.auth.onAuthStateChange(ev => {
-  setTimeout(refreshEditorAccess, 0);
+  setTimeout(refreshEditorAccess, 0); setTimeout(() => { if (typeof applySongsGate === "function") applySongsGate(); }, 50);
   if (ev === "PASSWORD_RECOVERY") setTimeout(() => { showPanel("connexion"); $("#auth-box").hidden = false; $("#admin-panel").hidden = true; $("#login-form").hidden = true; $("#newpass-form").hidden = false; }, 0);
 });
 store.getSetting("cagnotte_url").then(u => { if (u) { state.cagnotte = u; renderFaq(); } }).catch(() => {});
@@ -3147,7 +3150,7 @@ window.addEventListener("hashchange", route); route();
 window.addEventListener("resize", () => { drawLoops(); fitPanel(); }); window.addEventListener("load", () => { drawLoops(); fitPanel(); });
 if (window.ResizeObserver) new ResizeObserver(drawLoops).observe($(".timeline"));
 </script>
-<script src="organisation.js?v=202611301637"></script>
+<script src="organisation.js?v=202612030855"></script>
 <script src="covoiturage.js?v=202611161745"></script>
 </body>
 </html>
