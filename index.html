@@ -3143,6 +3143,13 @@ function bindPopForms(){
 function bindEditor(){
   bindPopForms();
   document.addEventListener("focusout", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (editing && n) saveText(n); });
+  /* enregistrement automatique pendant la frappe : plus besoin de cliquer ailleurs avant de recharger ou de quitter la page */
+  let typeTimer = null;
+  const activeEd = () => { const a = document.activeElement; return a && a.closest ? a.closest("[data-ed]") : null; };
+  document.addEventListener("input", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (!editing || !n) return; clearTimeout(typeTimer); typeTimer = setTimeout(() => { if (n.isConnected) saveText(n, true); }, 900); });
+  const flushTyping = () => { clearTimeout(typeTimer); const n = activeEd(); if (editing && n) saveText(n, true); };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushTyping(); });
+  window.addEventListener("pagehide", flushTyping);
   document.addEventListener("input", ev => { const n = ev.target.closest && ev.target.closest("[data-ed][data-empty]"); if (editing && n && domText(n).trim()) n.removeAttribute("data-empty"); });
   document.addEventListener("focusin", ev => { const n = ev.target.closest && ev.target.closest("[data-ed]"); if (editing && n) setTarget(n); });
   // Espace et Entrée : sur un titre de question (balise <summary>) le navigateur les détourne pour ouvrir/fermer la réponse.
