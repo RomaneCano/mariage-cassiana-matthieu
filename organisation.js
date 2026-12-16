@@ -1720,7 +1720,7 @@ function guestsView(rows) {
   const list = el("div", { class: "gl-list" });
   const itemFor = r => {
     const open = orgOpen.has(r.id), ed = guestEdit.has(r.id), st = r.presence || "ATT";
-    const it = el("div", { class: "gl-item st-" + st + (open ? " open" : ""), "data-rid": r.id, style: "--c:" + G_COL[st] });
+    const it = el("div", { class: "gl-item st-" + st + (open ? " open" : "") + (NEWS.prev.guests && r.responded_at && r.responded_at > NEWS.prev.guests ? " is-new" : ""), "data-rid": r.id, style: "--c:" + G_COL[st] });
     const nameEl = el("div", { class: "gl-name" }, el("b", { text: r.prenom || "—" }), " ", el("span", { text: (r.nom || "").toUpperCase() }));
     const badges = el("div", { class: "gl-badges" });
     // emplacements fixes (toujours dans le même ordre) : invitation, allergie, enfant, mairie, à vérifier
@@ -1982,6 +1982,8 @@ async function renderOrgInner(key) {
   orgState.key = key;
   document.querySelectorAll("[data-org]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.org === (key.startsWith("trip_") ? "trip" : key))));
   syncSide(); orgState.fab = null;
+  if (key === "guests" && orgState.newsKey !== "guests") NEWS.visit("guests");
+  orgState.newsKey = key;
   const host = $("#org-body");
   let cleared = false; const clearHost = () => { if (!cleared) { cleared = true; host.dataset.key = key; host.style.setProperty("--ac", TAB_COL[key.startsWith("trip_") ? "trip" : key] || "#4f5020"); host.replaceChildren(); } };   // l'ancien contenu reste affiché jusqu'à ce que le nouveau soit prêt : plus de page blanche entre deux rafraîchissements
   if (key === "notes") { clearHost(); return renderNotes(host, () => tok === orgTok); }
@@ -2837,6 +2839,38 @@ async function renderToday() {
 }
 
 /* ---------------------------------------------------------------------------
+   Nouveautés envoyées par les invités : petite pastille « n » sur l'onglet concerné
+   (réponses de présence, nouveaux invités ajoutés par eux, annonces de covoiturage).
+   « Vu » est mémorisé sur chaque appareil : la pastille disparaît quand on ouvre l'onglet.
+   --------------------------------------------------------------------------- */
+const NEWS = {
+  prev: {},
+  key: k => "mariage:seen:" + k,
+  seen(k) { try { let v = localStorage.getItem(NEWS.key(k)); if (!v) { v = new Date().toISOString(); localStorage.setItem(NEWS.key(k), v); } return v; } catch { return "9999"; } },
+  visit(k) { NEWS.prev[k] = NEWS.seen(k); try { localStorage.setItem(NEWS.key(k), new Date().toISOString()); } catch {} NEWS.paint(k, 0); },
+  counts: {},
+  async load() {
+    if (typeof remote === "undefined" || !remote) return;
+    const since = k => NEWS.seen(k), c = {};
+    try { const { data } = await remote.from("org_guests").select("responded_at"); const s = since("guests"); c.guests = (data || []).filter(x => x.responded_at && x.responded_at > s).length; } catch {}
+    try { const { data } = await remote.from("reponses").select("created_at"); const s = since("al"); c.al = (data || []).filter(x => x.created_at && x.created_at > s).length; } catch {}
+    try { const { data } = await remote.from("covoiturage").select("id,created_at,type"); const s = since("covoit"); let mine = {}; try { mine = JSON.parse(localStorage.getItem("mariage:covoit-mine") || "{}"); } catch {} c.covoit = (data || []).filter(x => x.created_at && x.created_at > s && !mine[x.id]).length; } catch {}
+    NEWS.counts = { ...NEWS.counts, ...c };
+    Object.keys(c).forEach(k => NEWS.paint(k, c[k]));
+  },
+  paint(k, n) {
+    NEWS.counts[k] = n;
+    const sel = { guests: ['[data-org="guests"]'], al: ['[data-tab="al"]'], covoit: ['.tabs a[href="#covoiturage"]', '#public a[href="#covoiturage"]'] }[k] || [];
+    const set = (node, v) => { if (!node) return; let b = node.querySelector(":scope > .nb"); if (!v) { if (b) b.remove(); return; } if (!b) { b = document.createElement("span"); b.className = "nb"; node.append(b); } b.textContent = v > 9 ? "9+" : String(v); b.title = v + " nouveauté" + (v > 1 ? "s" : "") + " depuis votre dernière visite"; };
+    sel.forEach(s => document.querySelectorAll(s).forEach(n => set(n, NEWS.counts[k] || 0)));
+    const sum = ks => ks.reduce((a, x) => a + (NEWS.counts[x] || 0), 0);
+    set(document.querySelector('[data-main="org"]'), sum(["guests"]));
+    set(document.querySelector('[data-main="site"]'), sum(["al"]));
+  },
+  start() { NEWS.load(); clearInterval(NEWS.timer); NEWS.timer = setInterval(() => { if (document.visibilityState === "visible") NEWS.load(); }, 60000); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") NEWS.load(); }); }
+};
+
+/* ---------------------------------------------------------------------------
    6. Navigation de l'espace mariés
    --------------------------------------------------------------------------- */
 const MAINS = ["today", "site", "org", "photos", "pray"], LATER_KEYS = ["trip", "after"];
@@ -2853,6 +2887,7 @@ function showMain(k) {
   if (k === "org" || k === "later") renderOrg(orgState.key);
   if (k === "photos") renderPhotoAdmin();
   if (k === "pray") renderPrayer();
+  if (k === "site" && document.querySelector('[data-tab="al"][aria-pressed="true"]')) NEWS.visit("al");
 }
 function buildAdminShell() {
   const panel = $("#admin-panel"); if (!panel || panel.dataset.shell) return; panel.dataset.shell = "1";
@@ -2892,6 +2927,8 @@ function buildAdminShell() {
   panel.replaceChildren(el("div", { class: "admin-layout" }, side, el("div", { class: "admin-work" }, today, site, org, photos, pray)));
   setupTabSorting(panel);
   syncSide();
+  NEWS.start();
+  document.addEventListener("click", e => { if (e.target.closest('[data-tab="al"]')) NEWS.visit("al"); });
 }
 /* Barre latérale : seuls les onglets du groupe affiché sont visibles */
 function syncSide() {

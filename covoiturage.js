@@ -282,6 +282,7 @@
 
   window.covoitInit = async function () {
     build();
+    try { localStorage.setItem("mariage:seen:covoit", new Date().toISOString()); document.querySelectorAll('.tabs a[href="#covoiturage"] > .nb').forEach(n => n.remove()); } catch {}   // annonces vues : la pastille de nouveautés disparaît
     try { isAdm = typeof checkAdmin === "function" ? await checkAdmin() : false; } catch { isAdm = false; }
     load();
   };
